@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Switch, View } from 'react-native';
 
-import { ActionButton, BackButton, ErrorMessage, PingoIcon, Screen, Surface, TextBlock } from '@/components/ui';
+import { ActionButton, BackButton, ErrorMessage, Field, PingoIcon, Screen, Surface, TextBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { usePingoTheme } from '@/lib/theme';
@@ -23,7 +23,7 @@ export default function SettingsScreen() {
   const [aiConsentBusy, setAiConsentBusy] = useState(false);
   const [aiConsentOverride, setAiConsentOverride] = useState<boolean | null>(null);
   const aiConsent = aiConsentOverride ?? Boolean(user?.ai_external_consent);
-  const notificationStatus = useQuery({ queryKey: ['notification-status'], queryFn: api.notificationStatus });
+  const notificationStatus = useQuery({ queryKey: ['notification-status'], queryFn: () => api.notificationStatus() });
   const remove = useMutation({ mutationFn: api.deleteAccount, onSuccess: async () => {
     await disableDeviceNotifications().catch(() => undefined);
     setDeletePassword('');
@@ -98,6 +98,11 @@ export default function SettingsScreen() {
           <View style={{ flex: 1, gap: 3 }}><TextBlock size="eyebrow" color={colors.secondary}>SIGNED IN AS</TextBlock><TextBlock size="small" style={{ fontWeight: '600' }}>{user?.email || 'Your PINGO account'}</TextBlock></View>
         </View>
         <TextBlock size="small" color={colors.secondary}>Account data is private to this sign-in. Attachments are served only after authorization.</TextBlock>
+      </Surface>
+      <Surface style={{ gap: 12, marginBottom: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><PingoIcon name="security" size={18} color={colors.blue} /><TextBlock size="subheading" style={{ fontWeight: '600' }}>Permission Center</TextBlock></View>
+        <TextBlock size="small" color={colors.secondary}>See which phone permissions PINGO currently uses and manage them in your device settings.</TextBlock>
+        <ActionButton title="Review permissions" onPress={() => router.push('/(app)/settings/permissions')} variant="secondary" />
       </Surface>
       <Surface style={{ gap: 12, marginBottom: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><PingoIcon name="memory" size={19} color={colors.accent} /><TextBlock size="subheading" style={{ fontWeight: '600' }}>Your data</TextBlock></View>

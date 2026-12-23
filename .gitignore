@@ -18,3 +18,5 @@ backend/.ruff_cache/
 *.py[cod]
 PINGO-*.zip
 
+
+verification/npm-cache-audit-2026-12-22/

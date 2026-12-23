@@ -45,12 +45,15 @@ services:
       PINGO_ENVIRONMENT: ${PINGO_ENVIRONMENT:-development}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://pingo_api:${PINGO_API_PASSWORD:-pingo-api-local-only}@db:5432/${POSTGRES_DB:-pingo}}
       JWT_SECRET: ${JWT_SECRET:-development-only-change-this-secret-before-deploying}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:19006}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://127.0.0.1:8081,http://localhost:19006}
       PRIVATE_UPLOAD_ROOT: /app/private_uploads
       MAX_UPLOAD_BYTES: 20971520
       AI_PROVIDER: ${AI_PROVIDER:-none}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      SEMANTIC_SEARCH_PROVIDER: ${SEMANTIC_SEARCH_PROVIDER:-none}
+      SEMANTIC_SEARCH_MODEL: ${SEMANTIC_SEARCH_MODEL:-embeddinggemma}
+      SEMANTIC_SEARCH_URL: ${SEMANTIC_SEARCH_URL:-http://ollama:11434}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
     volumes:
@@ -65,6 +68,20 @@ services:
       interval: 15s
       timeout: 4s
       retries: 5
+
+  mobile-web:
+    build:
+      context: ./mobile
+      dockerfile: Dockerfile.web
+    image: pingo-mobile-web:local
+    restart: unless-stopped
+    environment:
+      EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      api:
+        condition: service_healthy
 
   migrate:
     build: ./backend

@@ -1,0 +1,29 @@
+{
+  "format": "v0-jsonl",
+  "pid": 21084,
+  "startedAt": 1797865049821,
+  "command": "expo export",
+  "cwd": "C:\\Users\\krasn\\Documents\\Codex\\2026-12-20\\a\\work\\pingo-implementation\\PINGO-2026-12-09-buddy-3d\\mobile",
+  "maxSegments": 3,
+  "socket": "\\\\.\\pipe\\event-log-21084-mxxefisd-scrm8s-live",
+  "ipcSocket": "\\\\.\\pipe\\event-log-21084-mxxefisd-scrm8s-ipc",
+  "origin": {
+    "argv": [
+      "C:\\Users\\krasn\\Documents\\Codex\\2026-12-20\\a\\work\\pingo-implementation\\PINGO-2026-12-09-buddy-3d\\mobile\\node_modules\\expo\\bin\\cli",
+      "export",
+      "--platform",
+      "web"
+    ],
+    "execPath": "C:\\Program Files\\nodejs\\node.exe",
+    "cwd": "C:\\Users\\krasn\\Documents\\Codex\\2026-12-20\\a\\work\\pingo-implementation\\PINGO-2026-12-09-buddy-3d\\mobile",
+    "ppid": 2304,
+    "env": {
+      "npmLifecycleEvent": "npx",
+      "npmExecPath": "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "npmPackageName": "pingo-mobile"
+    }
+  },
+  "metadata": {
+    "version": "58.1.26"
+  }
+}

@@ -57,6 +57,12 @@ TENANT_TABLES = (
     "trip_bookings",
     "trip_checklist_items",
     "audit_events",
+    "life_goals",
+    "life_projects",
+    "life_project_tasks",
+    "habits",
+    "habit_check_ins",
+    "capture_embeddings",
 )
 
 
@@ -109,6 +115,12 @@ def assert_postgres_security(db: Session, *, worker: bool = False) -> None:
                    AND NOT has_table_privilege(current_user, 'public.trip_bookings', 'SELECT')
                    AND NOT has_table_privilege(current_user, 'public.trip_checklist_items', 'SELECT')
                    AND NOT has_table_privilege(current_user, 'public.audit_events', 'SELECT')
+                   AND NOT has_table_privilege(current_user, 'public.life_goals', 'SELECT')
+                   AND NOT has_table_privilege(current_user, 'public.life_projects', 'SELECT')
+                   AND NOT has_table_privilege(current_user, 'public.life_project_tasks', 'SELECT')
+                   AND NOT has_table_privilege(current_user, 'public.habits', 'SELECT')
+                   AND NOT has_table_privilege(current_user, 'public.habit_check_ins', 'SELECT')
+                   AND NOT has_table_privilege(current_user, 'public.capture_embeddings', 'SELECT')
                    AND NOT pg_has_role(current_user, 'pingo_broker', 'MEMBER')
                    AND NOT pg_has_role(current_user, 'pingo_auth_broker', 'MEMBER')
                    AND NOT has_function_privilege(current_user, 'public.pingo_auth_user_by_email(text)', 'EXECUTE')

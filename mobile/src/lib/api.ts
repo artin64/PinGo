@@ -1,11 +1,19 @@
 import { useSession } from './session';
-import type { Capture, Dashboard, PaymentOverview, Reminder, Trip, TripBooking, TripChecklistItem, User } from './types';
+import type { AgentResult, Capture, Dashboard, Habit, HabitCheckIn, LifeGoal, LifeProject, LifeProjectTask, PaymentOverview, Reminder, Trip, TripBooking, TripChecklistItem, User } from './types';
 import { Platform } from 'react-native';
+import { userFacingError } from './user-facing-error';
 
 const origin = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 const apiRoot = `${origin}/api/v1`;
 
 let refreshInFlight: Promise<boolean> | null = null;
+
+class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(userFacingError({ message, status }));
+    this.name = 'ApiError';
+  }
+}
 
 async function refreshSession(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
@@ -64,7 +72,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       // Keep the status message when an error response has no JSON body.
     }
     if (response.status === 401 && !path.startsWith('/auth/')) useSession.getState().clearSession();
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -80,10 +88,12 @@ export const api = {
       method: 'POST', body: JSON.stringify({ email, password }),
     }),
   dashboard: () => request<Dashboard>('/dashboard'),
+  askAgent: (message: string) => request<AgentResult>('/agent/ask', { method: 'POST', body: JSON.stringify({ message }) }),
   updateTimezone: (timezone: string) => request<User>('/me', { method: 'PATCH', body: JSON.stringify({ timezone }) }),
   updateExternalAiConsent: (ai_external_consent: boolean) => request<User>('/me', { method: 'PATCH', body: JSON.stringify({ ai_external_consent }) }),
   captures: (q = '') => request<Capture[]>(`/captures${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   search: (q: string) => request<{ captures: Capture[]; reminders: Reminder[]; trips: Trip[] }>(`/search?q=${encodeURIComponent(q)}`),
+  semanticSearch: (q: string) => request<{ captures: Capture[]; reminders: Reminder[]; trips: Trip[]; provider: string; model: string }>(`/search/semantic?q=${encodeURIComponent(q)}`),
   capture: (id: string) => request<Capture>(`/captures/${id}`),
   understandCapture: (id: string) => request<Capture>(`/captures/${id}/understand`, { method: 'POST' }),
   createCapture: (payload: { title: string; kind: 'note' | 'link'; body: string; source_url?: string }) =>
@@ -104,10 +114,39 @@ export const api = {
     amount?: number; currency?: string; recurrence?: Reminder['recurrence']; reminder_offsets_minutes?: number[];
   }) => request<Reminder>('/reminders', { method: 'POST', body: JSON.stringify(payload) }),
   paymentOverview: () => request<PaymentOverview>('/payments/overview'),
+  lifeGoals: (includeArchived = false) => request<LifeGoal[]>(`/life/goals${includeArchived ? '?include_archived=true' : ''}`),
+  createLifeGoal: (payload: { title: string; description?: string; target_date?: string | null; priority?: number }) =>
+    request<LifeGoal>('/life/goals', { method: 'POST', body: JSON.stringify(payload) }),
+  updateLifeGoal: (id: string, payload: Partial<Pick<LifeGoal, 'title' | 'description' | 'target_date' | 'priority' | 'status'>>) =>
+    request<LifeGoal>(`/life/goals/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteLifeGoal: (id: string) => request<void>(`/life/goals/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  lifeProjects: (includeArchived = false) => request<LifeProject[]>(`/life/projects${includeArchived ? '?include_archived=true' : ''}`),
+  createLifeProject: (payload: { title: string; description?: string; goal_id?: string | null; starts_on?: string | null; due_date?: string | null }) =>
+    request<LifeProject>('/life/projects', { method: 'POST', body: JSON.stringify(payload) }),
+  updateLifeProject: (id: string, payload: Partial<Pick<LifeProject, 'title' | 'description' | 'goal_id' | 'starts_on' | 'due_date' | 'status'>>) =>
+    request<LifeProject>(`/life/projects/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteLifeProject: (id: string) => request<void>(`/life/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  lifeProjectTasks: (projectId: string) => request<LifeProjectTask[]>(`/life/projects/${encodeURIComponent(projectId)}/tasks`),
+  createLifeProjectTask: (projectId: string, payload: { title: string; due_date?: string | null }) =>
+    request<LifeProjectTask>(`/life/projects/${encodeURIComponent(projectId)}/tasks`, { method: 'POST', body: JSON.stringify(payload) }),
+  updateLifeProjectTask: (id: string, payload: Partial<Pick<LifeProjectTask, 'title' | 'due_date' | 'status'>>) =>
+    request<LifeProjectTask>(`/life/project-tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteLifeProjectTask: (id: string) => request<void>(`/life/project-tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  habits: (includeArchived = false) => request<Habit[]>(`/life/habits${includeArchived ? '?include_archived=true' : ''}`),
+  createHabit: (payload: { title: string; description?: string; frequency?: 'daily' | 'weekly'; target_per_week?: number; starts_on?: string; reminder_time?: string | null; timezone?: string }) =>
+    request<Habit>('/life/habits', { method: 'POST', body: JSON.stringify(payload) }),
+  updateHabit: (id: string, payload: Partial<Pick<Habit, 'title' | 'description' | 'frequency' | 'target_per_week' | 'starts_on' | 'reminder_time' | 'timezone' | 'status'>>) =>
+    request<Habit>(`/life/habits/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteHabit: (id: string) => request<void>(`/life/habits/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  habitCheckIns: (habitId: string, days = 30) => request<HabitCheckIn[]>(`/life/habits/${encodeURIComponent(habitId)}/check-ins?days=${days}`),
+  setHabitCheckIn: (habitId: string, payload: { day?: string; completed: boolean; note?: string }) =>
+    request<HabitCheckIn>(`/life/habits/${encodeURIComponent(habitId)}/check-ins`, { method: 'POST', body: JSON.stringify(payload) }),
   registerPushDevice: (payload: { device_id: string; expo_push_token: string; platform: 'android' | 'ios'; show_details?: boolean }) =>
     request<{ registered: boolean; device_id: string }>('/push/devices', { method: 'PUT', body: JSON.stringify(payload) }),
   unregisterPushDevice: (deviceId: string) => request<void>(`/push/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' }),
-  notificationStatus: () => request<{ push_devices: number; pending: number; failed: number }>('/notifications/status'),
+  notificationStatus: (deviceId?: string) => request<{
+    push_devices: number; pending: number; failed: number; current_device_registered: boolean;
+  }>(`/notifications/status${deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : ''}`),
   logout: () => {
     const refreshToken = useSession.getState().refreshToken;
     return refreshToken
@@ -142,7 +181,7 @@ export const api = {
   deleteTrip: (tripId: string) => request<void>(`/trips/${encodeURIComponent(tripId)}`, { method: 'DELETE' }),
   openAttachment: async (path: string, filename: string, contentType: string | null) => {
     const response = await fetchWithSession(path);
-    if (!response.ok) throw new Error(`Could not open the private file (${response.status})`);
+    if (!response.ok) throw new ApiError('Could not open the private file.', response.status);
     const blob = await response.blob();
     if (Platform.OS === 'web') {
       const url = URL.createObjectURL(blob);
@@ -167,7 +206,7 @@ export const api = {
   deleteAccount: (password: string) => request<void>('/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
   exportAccount: async () => {
     const response = await fetchWithSession('/me/export');
-    if (!response.ok) throw new Error(`Could not prepare your export (${response.status})`);
+    if (!response.ok) throw new ApiError('Could not prepare your export.', response.status);
     if (Platform.OS === 'web') {
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);

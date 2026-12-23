@@ -24,7 +24,7 @@ Set `DATABASE_URL` to a server-only `pingo_api` connection, `WORKER_DATABASE_URL
 
 ## Verification scope
 
-The automated API regression suite passes 9 tests using two independent accounts against an isolated SQLite database, and the full Alembic chain upgrades a clean SQLite database. PostgreSQL RLS behavior is enforced and checked by the PostgreSQL migration and production startup guard; SQLite does not emulate RLS. Run the migration and production guard using the actual target Supabase roles before treating a hosted Supabase deployment as verified. No document or AI provider credential is required for the automated API tests.
+On 2026-12-22, 22 automated API regression tests passed using isolated SQLite databases, including two-account access checks, device-scoped notification status, life-planning isolation, semantic search with a simulated embedder, and an Alembic upgrade through `0008_capture_embeddings`. PostgreSQL RLS behavior is enforced by the migrations and checked by the production startup guard; SQLite does not emulate RLS. Run the migration and production guard using the actual target PostgreSQL roles before treating a hosted deployment as verified. No document or AI provider credential is required for the automated API tests.
 
 Run the test suite from `backend`:
 

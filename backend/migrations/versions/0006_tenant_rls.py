@@ -75,7 +75,7 @@ def upgrade() -> None:
             GRANT UPDATE ON public.push_devices TO pingo_worker;
             GRANT SELECT, INSERT, UPDATE ON public.notification_deliveries, public.notification_attempts TO pingo_worker;
           END IF;
-        END
+        END;
         $$;
     """)
     op.execute("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM pingo_broker")
@@ -185,7 +185,7 @@ def upgrade() -> None:
             'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO pingo_api',
             current_user
           );
-        END
+        END;
         $$;
     """)
 

@@ -19,6 +19,7 @@ export type Capture = {
   attachment_url: string | null;
   created_at: string;
   updated_at: string;
+  similarity?: number;
 };
 
 export type Reminder = {
@@ -98,11 +99,112 @@ export type PaymentOverview = {
   history: PaymentHistoryItem[];
 };
 
+export type LifeGoal = {
+  id: string;
+  title: string;
+  description: string;
+  target_date: string | null;
+  priority: number;
+  status: 'active' | 'paused' | 'completed' | 'archived';
+  project_count: number;
+  task_count: number;
+  completed_task_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LifeProject = {
+  id: string;
+  goal_id: string | null;
+  title: string;
+  description: string;
+  starts_on: string | null;
+  due_date: string | null;
+  status: 'active' | 'paused' | 'completed' | 'archived';
+  task_count: number;
+  completed_task_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LifeProjectTask = {
+  id: string;
+  project_id: string;
+  title: string;
+  due_date: string | null;
+  status: 'open' | 'done' | 'archived';
+  position: number;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Habit = {
+  id: string;
+  title: string;
+  description: string;
+  frequency: 'daily' | 'weekly';
+  target_per_week: number;
+  starts_on: string;
+  reminder_time: string | null;
+  timezone: string;
+  status: 'active' | 'archived';
+  done_today: boolean;
+  completed_last_7_days: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type HabitCheckIn = {
+  id: string;
+  habit_id: string;
+  day: string;
+  completed: boolean;
+  note: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Dashboard = {
   today: string;
   needs_attention: Reminder[];
   upcoming: Reminder[];
   upcoming_trips: Trip[];
   recent_captures: Capture[];
+  suggested_actions: SuggestedAction[];
+};
+
+export type SuggestedAction = {
+  target_type: 'reminder' | 'project_task' | 'habit';
+  target_id: string;
+  project_id: string | null;
+  title: string;
+  reason: string;
+  due_date: string | null;
+};
+
+export type AgentSource = {
+  type: 'capture' | 'reminder' | 'trip';
+  id: string;
+  title: string;
+  detail: string;
+};
+
+export type AgentResult = {
+  request_id: string;
+  state: 'completed' | 'unsupported';
+  verified: boolean;
+  tool: {
+    id: 'dashboard.read' | 'reminders.list' | 'memory.search';
+    required_permission: 'pingo.read';
+    risk: 'read_only';
+    confirmation_required: false;
+    timeout_seconds: number;
+    idempotency: string;
+    verification: string;
+  } | null;
+  message: string;
+  sources: AgentSource[];
+  completed_at: string | null;
 };
 

@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -80,6 +80,22 @@ class Capture(Base):
     owner: Mapped[User] = relationship(back_populates="captures")
     reminders: Mapped[list["Reminder"]] = relationship(back_populates="capture")
     trip_bookings: Mapped[list["TripBooking"]] = relationship(back_populates="capture")
+    semantic_embedding: Mapped["CaptureEmbedding | None"] = relationship(back_populates="capture", cascade="all, delete-orphan", uselist=False)
+
+
+class CaptureEmbedding(Base):
+    """Private local semantic index for one saved capture."""
+    __tablename__ = "capture_embeddings"
+    __table_args__ = (UniqueConstraint("capture_id", name="uq_capture_embeddings_capture"), Index("ix_capture_embeddings_owner", "owner_id"))
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    capture_id: Mapped[str] = mapped_column(ForeignKey("captures.id", ondelete="CASCADE"), index=True)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    model: Mapped[str] = mapped_column(String(120), nullable=False)
+    vector: Mapped[list[float]] = mapped_column(JSON, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+    capture: Mapped[Capture] = relationship(back_populates="semantic_embedding")
 
 
 class Reminder(Base):
@@ -255,4 +271,90 @@ class AuditEvent(Base):
     target_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
     owner: Mapped[User] = relationship(back_populates="audit_events")
+
+
+class LifeGoal(Base):
+    __tablename__ = "life_goals"
+    __table_args__ = (Index("ix_life_goals_owner_status_target", "owner_id", "status", "target_date"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    target_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    priority: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
+    status: Mapped[str] = mapped_column(String(24), default="active", server_default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class LifeProject(Base):
+    __tablename__ = "life_projects"
+    __table_args__ = (Index("ix_life_projects_owner_status_due", "owner_id", "status", "due_date"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    goal_id: Mapped[str | None] = mapped_column(ForeignKey("life_goals.id", ondelete="SET NULL"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    starts_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="active", server_default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+    tasks: Mapped[list["LifeProjectTask"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+
+
+class LifeProjectTask(Base):
+    __tablename__ = "life_project_tasks"
+    __table_args__ = (
+        Index("ix_life_project_tasks_owner_project_status", "owner_id", "project_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("life_projects.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="open", server_default="open")
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+    project: Mapped[LifeProject] = relationship(back_populates="tasks")
+
+
+class Habit(Base):
+    __tablename__ = "habits"
+    __table_args__ = (Index("ix_habits_owner_status", "owner_id", "status"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    frequency: Mapped[str] = mapped_column(String(16), default="daily", server_default="daily")
+    target_per_week: Mapped[int] = mapped_column(Integer, default=7, server_default="7")
+    starts_on: Mapped[date] = mapped_column(Date, default=date.today)
+    reminder_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC", server_default="UTC")
+    status: Mapped[str] = mapped_column(String(24), default="active", server_default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class HabitCheckIn(Base):
+    __tablename__ = "habit_check_ins"
+    __table_args__ = (
+        UniqueConstraint("habit_id", "day", name="uq_habit_check_in_habit_day"),
+        Index("ix_habit_check_ins_owner_day", "owner_id", "day"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    habit_id: Mapped[str] = mapped_column(ForeignKey("habits.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    completed: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 

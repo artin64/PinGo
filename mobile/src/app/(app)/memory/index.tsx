@@ -11,6 +11,7 @@ import { usePingoTheme } from '@/lib/theme';
 import type { Capture, Reminder, Trip } from '@/lib/types';
 
 type Filter = 'all' | Capture['kind'];
+type SearchMode = 'keyword' | 'semantic';
 const filters: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' }, { key: 'document', label: 'Documents' }, { key: 'screenshot', label: 'Photos' },
   { key: 'link', label: 'Links' }, { key: 'note', label: 'Notes' },
@@ -68,24 +69,21 @@ function TripResult({ item }: { item: Trip }) {
   );
 }
 
-export default function MemoryScreen() {
+function MemoryContent({ initialSearch }: { initialSearch: string }) {
   const colors = usePingoTheme();
-  const params = useLocalSearchParams<{ q?: string | string[] }>();
-  const initialSearch = Array.isArray(params.q) ? params.q[0] ?? '' : params.q ?? '';
   const [search, setSearch] = useState(initialSearch);
   const [queryText, setQueryText] = useState(initialSearch.trim());
   const [filter, setFilter] = useState<Filter>('all');
-  useEffect(() => {
-    setSearch(initialSearch);
-    setQueryText(initialSearch.trim());
-  }, [initialSearch]);
+  const [searchMode, setSearchMode] = useState<SearchMode>('keyword');
   useEffect(() => {
     const timer = setTimeout(() => setQueryText(search.trim()), 260);
     return () => clearTimeout(timer);
   }, [search]);
   const query = useQuery({
-    queryKey: ['captures', 'global-search', queryText],
-    queryFn: async () => queryText ? api.search(queryText) : { captures: await api.captures(), reminders: [] as Reminder[], trips: [] as Trip[] },
+    queryKey: ['captures', 'global-search', searchMode, queryText],
+    queryFn: async () => queryText
+      ? searchMode === 'semantic' ? api.semanticSearch(queryText) : api.search(queryText)
+      : { captures: await api.captures(), reminders: [] as Reminder[], trips: [] as Trip[] },
   });
 
   const captures = (query.data?.captures ?? []).filter((item) => filter === 'all' || item.kind === filter);
@@ -101,6 +99,16 @@ export default function MemoryScreen() {
       <TextBlock color={colors.secondary} style={{ marginTop: -7, marginBottom: 19 }}>A private place for the details you’ll want again.</TextBlock>
 
       <Field label="Search your PINGO" value={search} onChangeText={setSearch} placeholder="A place, date, amount or detail…" left={<PingoIcon name="search" size={19} color={colors.blue} />} />
+
+      <View style={styles.modeRow} accessibilityRole="radiogroup" accessibilityLabel="Search method">
+        {([{ key: 'keyword', label: 'Keyword' }, { key: 'semantic', label: 'Meaning' }] as const).map((item) => {
+          const active = searchMode === item.key;
+          return <Pressable key={item.key} onPress={() => setSearchMode(item.key)} accessibilityRole="radio" accessibilityState={{ checked: active }} style={[styles.modeChip, { borderColor: active ? colors.accent : colors.border, backgroundColor: active ? colors.accentSoft : colors.surface }]}>
+            <TextBlock size="small" color={active ? colors.accent : colors.secondary} style={{ fontWeight: active ? '700' : '500' }}>{item.label}</TextBlock>
+          </Pressable>;
+        })}
+      </View>
+      {searchMode === 'semantic' ? <TextBlock size="small" color={colors.secondary} style={{ marginTop: -6, marginBottom: 11 }}>Meaning search uses the local model configured for your PINGO server.</TextBlock> : null}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
         {filters.map((item) => {
@@ -133,10 +141,18 @@ export default function MemoryScreen() {
   );
 }
 
+export default function MemoryScreen() {
+  const params = useLocalSearchParams<{ q?: string | string[] }>();
+  const initialSearch = Array.isArray(params.q) ? params.q[0] ?? '' : params.q ?? '';
+  return <MemoryContent key={initialSearch} initialSearch={initialSearch} />;
+}
+
 const styles = {
   headerLine: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12 },
   countBadge: { minWidth: 40, height: 40, borderRadius: 15, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 9 },
   filters: { gap: 8, paddingVertical: 16 },
+  modeRow: { flexDirection: 'row' as const, gap: 8, marginTop: 10, marginBottom: 4 },
+  modeChip: { minHeight: 38, borderRadius: 19, borderWidth: 1, paddingHorizontal: 13, alignItems: 'center' as const, justifyContent: 'center' as const },
   filterChip: { minHeight: 44, borderRadius: 22, borderWidth: 1, paddingHorizontal: 15, alignItems: 'center' as const, justifyContent: 'center' as const },
   savedHeading: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, marginBottom: 12 },
   addAction: { minHeight: 44, paddingHorizontal: 6, flexDirection: 'row' as const, gap: 4, alignItems: 'center' as const },

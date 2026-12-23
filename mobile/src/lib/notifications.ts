@@ -123,14 +123,21 @@ export async function syncReminderNotifications(reminders: Reminder[]) {
     return;
   }
   if ((await SecureStore.getItemAsync(MODE_KEY)) === 'push') {
-    const status = await api.notificationStatus();
-    if (status.failed === 0) {
+    const id = await SecureStore.getItemAsync(DEVICE_KEY);
+    let status: Awaited<ReturnType<typeof api.notificationStatus>> | null = null;
+    try {
+      status = await api.notificationStatus(id ?? undefined);
+    } catch {
+      // Existing reminder data can still be scheduled locally while the API is offline.
+    }
+    if (status?.current_device_registered && status.failed === 0) {
       await cancelLocalReminderNotifications();
       return;
     }
-    const id = await SecureStore.getItemAsync(DEVICE_KEY);
-    if (id) await api.unregisterPushDevice(id);
-    await SecureStore.setItemAsync(MODE_KEY, 'local');
+    if (status) {
+      if (id) await api.unregisterPushDevice(id).catch(() => undefined);
+      await SecureStore.setItemAsync(MODE_KEY, 'local');
+    }
   }
 
   const desired: { key: string; reminder: Reminder; offset: number; date: Date }[] = [];

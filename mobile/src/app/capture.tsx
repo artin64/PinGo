@@ -5,6 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
+import { PingoBuddy } from '@/components/pingo-buddy';
 import { ReminderComposer } from '@/components/reminder-composer';
 import { ActionButton, ErrorMessage, Field, PingoIcon, Screen, Surface, TextBlock } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -115,7 +116,7 @@ export default function CaptureScreen() {
       </Pressable>
       <View style={styles.heading}>
         <View style={{ flex: 1 }}><TextBlock size="eyebrow" color={colors.accent}>UNIVERSAL CAPTURE</TextBlock><TextBlock size="title" style={{ marginTop: 5 }}>Save it once.</TextBlock></View>
-        <View style={[styles.headingMark, { backgroundColor: colors.hero }]}><PingoIcon name="sparkles" size={21} color="#00D68F" /></View>
+        <PingoBuddy size={54} state={save.isPending ? 'CAPTURE' : save.isError || pickerError ? 'ERROR' : 'IDLE'} animate visible />
       </View>
       <TextBlock color={colors.secondary} style={{ marginTop: -5, marginBottom: 18 }}>A screenshot, document, link, note or date. Choose what you have.</TextBlock>
 
@@ -189,7 +190,6 @@ export default function CaptureScreen() {
 const styles = {
   close: { minHeight: 44, alignSelf: 'flex-start' as const, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 7, marginBottom: 8 },
   heading: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12 },
-  headingMark: { width: 46, height: 46, borderRadius: 17, alignItems: 'center' as const, justifyContent: 'center' as const },
   modeGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 9 },
   modeCard: { width: '48%' as const, minHeight: 72, borderRadius: 18, borderWidth: 1, paddingHorizontal: 11, paddingVertical: 10, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 9 },
   modeWide: { width: '100%' as const },

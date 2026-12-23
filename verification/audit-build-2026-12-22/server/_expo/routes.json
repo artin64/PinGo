@@ -1,0 +1,258 @@
+{
+  "apiRoutes": [],
+  "htmlRoutes": [
+    {
+      "file": "./(app)/index.tsx",
+      "page": "/(app)/index",
+      "namedRegex": "^(?:/\\(app\\))?(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/index-597003c59737dc474efcf3d7fbb4a321.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/life.tsx",
+      "page": "/(app)/life",
+      "namedRegex": "^(?:/\\(app\\))?/life(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/life-a6c4ee024ec191eb744b1c3e13b862cc.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/today.tsx",
+      "page": "/(app)/today",
+      "namedRegex": "^(?:/\\(app\\))?/today(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/today-d060738c2e506d7da2991c975acba965.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/money.tsx",
+      "page": "/(app)/money",
+      "namedRegex": "^(?:/\\(app\\))?/money(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/money-81dd4612cfc7c848783d107c79adf8c5.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/agent.tsx",
+      "page": "/(app)/agent",
+      "namedRegex": "^(?:/\\(app\\))?/agent(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/agent-f3e1b321d342a40e1d948007f5bee495.js"
+        ]
+      }
+    },
+    {
+      "file": "./sign-in.tsx",
+      "page": "/sign-in",
+      "namedRegex": "^/sign\\-in(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/sign-in-add76a11636f8d0a6f65d3550e38a119.js"
+        ]
+      }
+    },
+    {
+      "file": "./capture.tsx",
+      "page": "/capture",
+      "namedRegex": "^/capture(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/capture-1dff7ad883aa9e5fa45dbe3c46181085.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/settings.tsx",
+      "page": "/(app)/settings",
+      "namedRegex": "^(?:/\\(app\\))?/settings(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/settings-3db285857bb8107f5124920e33a7536d.js"
+        ]
+      }
+    },
+    {
+      "file": "expo-router/build/views/Sitemap.js",
+      "page": "/_sitemap",
+      "namedRegex": "^/_sitemap(?:/)?$",
+      "routeKeys": {},
+      "generated": true,
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/trips/index.tsx",
+      "page": "/(app)/trips/index",
+      "namedRegex": "^(?:/\\(app\\))?/trips(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/index-00860b55751d0e3a63a3bb92e4b7952e.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/memory/index.tsx",
+      "page": "/(app)/memory/index",
+      "namedRegex": "^(?:/\\(app\\))?/memory(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/index-34b6f7f37a2631deaf023cdb0fdb3e2e.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/life-planner.tsx",
+      "page": "/(app)/life-planner",
+      "namedRegex": "^(?:/\\(app\\))?/life\\-planner(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/life-planner-28b69802791fcba91c34432f4593a9c3.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/settings/permissions.tsx",
+      "page": "/(app)/settings/permissions",
+      "namedRegex": "^(?:/\\(app\\))?/settings/permissions(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/permissions-f95bec77cfac5daaee2c06bb3ebfb61e.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/trips/[id].tsx",
+      "page": "/(app)/trips/[id]",
+      "namedRegex": "^(?:/\\(app\\))?/trips/(?<id>[^/]+?)(?:/)?$",
+      "routeKeys": {
+        "id": "id"
+      },
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/[id]-3d657d39d4b4299b4b4d87c4ff1fd51b.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/reminders/[id].tsx",
+      "page": "/(app)/reminders/[id]",
+      "namedRegex": "^(?:/\\(app\\))?/reminders/(?<id>[^/]+?)(?:/)?$",
+      "routeKeys": {
+        "id": "id"
+      },
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/[id]-d50e0e729fe2065355900a3b3a19d00d.js"
+        ]
+      }
+    },
+    {
+      "file": "./(app)/memory/[id].tsx",
+      "page": "/(app)/memory/[id]",
+      "namedRegex": "^(?:/\\(app\\))?/memory/(?<id>[^/]+?)(?:/)?$",
+      "routeKeys": {
+        "id": "id"
+      },
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-5b1821b146f5a337836b341106ddd92e.js",
+          "/_expo/static/js/web/_layout-1cdc053805565efbb590c321064e72f2.js",
+          "/_expo/static/js/web/[id]-e1972d6db42144980cea38ff05c7c44b.js"
+        ]
+      }
+    }
+  ],
+  "notFoundRoutes": [
+    {
+      "file": "expo-router/build/views/Unmatched.js",
+      "page": "/+not-found",
+      "namedRegex": "^(?:/(?<notfound>.+?))?(?:/)?$",
+      "routeKeys": {
+        "notfound": "not-found"
+      },
+      "generated": true
+    }
+  ],
+  "redirects": [],
+  "rewrites": [],
+  "assets": {
+    "css": [],
+    "js": [
+      "/_expo/static/js/web/__expo-metro-runtime-a75cbb0a3bb0b930e7b6db73a09a7b53.js",
+      "/_expo/static/js/web/__common-87abf5adef860aff72f12f83beed1ee6.js",
+      "/_expo/static/js/web/entry-88c083d33ec67205d951214a7627fdde.js"
+    ],
+    "favicon": "/favicon.ico"
+  },
+  "rendering": {
+    "mode": "ssr",
+    "file": "_expo/server/render.js"
+  }
+}

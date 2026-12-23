@@ -18,6 +18,17 @@ class DeleteAccountIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class AgentAskIn(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("message")
+    @classmethod
+    def agent_message_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Write a message for PINGO")
+        return value.strip()
+
+
 class UserOut(BaseModel):
     id: str
     email: EmailStr
@@ -432,4 +443,238 @@ class TripOut(BaseModel):
     checklist: list[TripChecklistOut]
     created_at: datetime
     updated_at: datetime
+
+
+class LifeGoalCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=5000)
+    target_date: date | None = None
+    priority: int = Field(default=3, ge=1, le=5)
+
+    @field_validator("title")
+    @classmethod
+    def goal_title_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Goal title cannot be blank")
+        return value.strip()
+
+
+class LifeGoalUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    description: str | None = Field(default=None, max_length=5000)
+    target_date: date | None = None
+    priority: int | None = Field(default=None, ge=1, le=5)
+    status: Literal["active", "paused", "completed", "archived"] | None = None
+
+    @field_validator("title")
+    @classmethod
+    def optional_goal_title_not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Goal title cannot be blank")
+        return value.strip() if value is not None else None
+
+    @model_validator(mode="after")
+    def require_goal_update(self):
+        if not self.model_fields_set:
+            raise ValueError("Provide a field to update")
+        return self
+
+
+class LifeGoalOut(BaseModel):
+    id: str
+    title: str
+    description: str
+    target_date: date | None
+    priority: int
+    status: str
+    project_count: int = 0
+    task_count: int = 0
+    completed_task_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LifeProjectCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=5000)
+    goal_id: str | None = None
+    starts_on: date | None = None
+    due_date: date | None = None
+
+    @field_validator("title")
+    @classmethod
+    def project_title_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Project title cannot be blank")
+        return value.strip()
+
+    @model_validator(mode="after")
+    def project_dates_ordered(self):
+        if self.starts_on and self.due_date and self.due_date < self.starts_on:
+            raise ValueError("Project due date must be on or after its start date")
+        return self
+
+
+class LifeProjectUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    description: str | None = Field(default=None, max_length=5000)
+    goal_id: str | None = None
+    starts_on: date | None = None
+    due_date: date | None = None
+    status: Literal["active", "paused", "completed", "archived"] | None = None
+
+    @field_validator("title")
+    @classmethod
+    def optional_project_title_not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Project title cannot be blank")
+        return value.strip() if value is not None else None
+
+    @model_validator(mode="after")
+    def project_dates_ordered(self):
+        if self.starts_on and self.due_date and self.due_date < self.starts_on:
+            raise ValueError("Project due date must be on or after its start date")
+        if not self.model_fields_set:
+            raise ValueError("Provide a field to update")
+        return self
+
+
+class LifeProjectOut(BaseModel):
+    id: str
+    goal_id: str | None
+    title: str
+    description: str
+    starts_on: date | None
+    due_date: date | None
+    status: str
+    task_count: int = 0
+    completed_task_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LifeProjectTaskCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    due_date: date | None = None
+
+    @field_validator("title")
+    @classmethod
+    def task_title_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Task title cannot be blank")
+        return value.strip()
+
+
+class LifeProjectTaskUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    due_date: date | None = None
+    status: Literal["open", "done", "archived"] | None = None
+
+    @field_validator("title")
+    @classmethod
+    def optional_task_title_not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Task title cannot be blank")
+        return value.strip() if value is not None else None
+
+    @model_validator(mode="after")
+    def require_task_update(self):
+        if not self.model_fields_set:
+            raise ValueError("Provide a field to update")
+        return self
+
+
+class LifeProjectTaskOut(BaseModel):
+    id: str
+    project_id: str
+    title: str
+    due_date: date | None
+    status: str
+    position: int
+    completed_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class HabitCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=3000)
+    frequency: Literal["daily", "weekly"] = "daily"
+    target_per_week: int = Field(default=7, ge=1, le=7)
+    starts_on: date = Field(default_factory=date.today)
+    reminder_time: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    timezone: str = Field(default="UTC", min_length=1, max_length=64)
+
+    @field_validator("title")
+    @classmethod
+    def habit_title_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Habit title cannot be blank")
+        return value.strip()
+
+
+class HabitUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    description: str | None = Field(default=None, max_length=3000)
+    frequency: Literal["daily", "weekly"] | None = None
+    target_per_week: int | None = Field(default=None, ge=1, le=7)
+    starts_on: date | None = None
+    reminder_time: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)
+    status: Literal["active", "archived"] | None = None
+
+    @field_validator("title")
+    @classmethod
+    def optional_habit_title_not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Habit title cannot be blank")
+        return value.strip() if value is not None else None
+
+    @model_validator(mode="after")
+    def require_habit_update(self):
+        if not self.model_fields_set:
+            raise ValueError("Provide a field to update")
+        return self
+
+
+class HabitCheckInCreate(BaseModel):
+    day: date = Field(default_factory=date.today)
+    completed: bool = True
+    note: str = Field(default="", max_length=500)
+
+
+class HabitOut(BaseModel):
+    id: str
+    title: str
+    description: str
+    frequency: str
+    target_per_week: int
+    starts_on: date
+    reminder_time: str | None
+    timezone: str
+    status: str
+    done_today: bool = False
+    completed_last_7_days: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class HabitCheckInOut(BaseModel):
+    id: str
+    habit_id: str
+    day: date
+    completed: bool
+    note: str
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
 

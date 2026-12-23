@@ -19,5 +19,8 @@ Sipas `EKIPI.md`, `BISEDAT.md` dhe `HARTA.md`, **PINGO i mban të gjetshme gjër
 - Datat e nxjerra nga OCR ose AI janë sugjerime. Përdoruesi i kontrollon vetë para krijimit të përkujtesës.
 - Mbaj dokumentet private, autorizimin sipas pronarit dhe pëlqimin e përdoruesit për analizën e jashtme me AI.
 - Për ndërfaqen, ndiq `mobile/src/lib/theme.ts` dhe komponentët e përbashkët në `mobile/src/components/ui.tsx`; ruaj pesë destinacionet e navigimit.
+- Agjenti PINGO përdor vetëm mjetet e deklaruara në `backend/app/services/agent.py`; mos ekzekuto kod të gjeneruar dhe mos paraqit veprime si të kryera pa verifikim nga shërbimi përkatës.
+- Mjetet aktuale të agjentit janë vetëm-lexim dhe duhet të filtrojnë sipas përdoruesit të autentikuar. Çdo mjet i ri që ndryshon të dhëna kërkon validim, kontroll pronësie, regjistrim auditimi dhe konfirmimin e nevojshëm të përdoruesit.
+- Mos pretendo se PINGO ka qasje te kontaktet, kalendari, aplikacionet e tjera, mikrofonit ose historiku i bisedës kur këto integrime nuk janë implementuar. Shëno qartë kufijtë në dokumentacion.
 
 Para një ndryshimi, përmblidhe idenë kështu: **PINGO i mban të gjetshme gjërat e rëndësishme dhe i ndihmon njerëzit të veprojnë në kohë.**

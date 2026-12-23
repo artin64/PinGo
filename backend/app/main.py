@@ -10,7 +10,7 @@ import re
 import shutil
 import time
 from collections import defaultdict, deque
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from secrets import token_urlsafe
 from uuid import uuid4
@@ -25,12 +25,17 @@ from sqlalchemy import and_, cast, func, or_, select, String, text, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.config import ALLOWED_ORIGINS, ENVIRONMENT, MAX_UPLOAD_BYTES, REFRESH_TOKEN_DAYS, UPLOAD_ROOT
+from app.core.config import ALLOWED_ORIGINS, ENVIRONMENT, MAX_UPLOAD_BYTES, REFRESH_TOKEN_DAYS, SEMANTIC_SEARCH_MODEL, SEMANTIC_SEARCH_PROVIDER, UPLOAD_ROOT
 from app.db import assert_postgres_security, get_db, set_refresh_token_scope, set_tenant_scope
 from app.models import (
     AuditEvent,
     AuthSession,
     Capture,
+    Habit,
+    HabitCheckIn,
+    LifeGoal,
+    LifeProject,
+    LifeProjectTask,
     NotificationDelivery,
     PaymentEvent,
     PushDevice,
@@ -42,10 +47,25 @@ from app.models import (
     utc_now,
 )
 from app.schemas import (
+    AgentAskIn,
     CaptureCreate,
     CaptureOut,
     CaptureUpdate,
     DeleteAccountIn,
+    HabitCheckInCreate,
+    HabitCheckInOut,
+    HabitCreate,
+    HabitOut,
+    HabitUpdate,
+    LifeGoalCreate,
+    LifeGoalOut,
+    LifeGoalUpdate,
+    LifeProjectCreate,
+    LifeProjectOut,
+    LifeProjectTaskCreate,
+    LifeProjectTaskOut,
+    LifeProjectTaskUpdate,
+    LifeProjectUpdate,
     LoginIn,
     PaymentEventOut,
     PushDeviceIn,
@@ -71,6 +91,8 @@ from app.security import create_access_token, current_user, hash_password, verif
 from app.services.ocr import read_image_text, read_pdf_text, validate_image, validate_pdf
 from app.services.notifications import queue_reminder_notifications
 from app.services.ai import AIConsentRequired, AIUnavailable, analyze_memory
+from app.services.agent import TOOL_REGISTRY, is_unsupported_write, select_tool, tool_metadata
+from app.services.semantic_search import SemanticSearchUnavailable, semantic_search
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -110,7 +132,7 @@ async def request_limits_and_headers(request: Request, call_next):
     if request.method != "OPTIONS" and request.url.path.startswith("/api/"):
         client = request.client.host if request.client else "unknown"
         path = request.url.path
-        bucket = (client, "auth" if "/auth/" in path else "ai" if path.endswith("/understand") else "api")
+        bucket = (client, "auth" if "/auth/" in path else "ai" if path.endswith("/understand") or path.endswith("/agent/ask") else "api")
         now = time.monotonic()
         limit = 8 if bucket[1] in {"auth", "ai"} else 180
         async with _rate_lock:
@@ -290,6 +312,96 @@ def checklist_result(row: TripChecklistItem) -> dict:
     }
 
 
+def life_goal_result(db: Session, row: LifeGoal) -> dict:
+    projects = list(db.scalars(select(LifeProject).where(LifeProject.owner_id == row.owner_id, LifeProject.goal_id == row.id)))
+    task_counts = db.execute(
+        select(func.count(LifeProjectTask.id), func.count(LifeProjectTask.id).filter(LifeProjectTask.status == "done"))
+        .join(LifeProject, LifeProject.id == LifeProjectTask.project_id)
+        .where(LifeProject.owner_id == row.owner_id, LifeProject.goal_id == row.id)
+    ).one()
+    return {
+        "id": row.id,
+        "title": row.title,
+        "description": row.description,
+        "target_date": row.target_date,
+        "priority": row.priority,
+        "status": row.status,
+        "project_count": len(projects),
+        "task_count": task_counts[0] or 0,
+        "completed_task_count": task_counts[1] or 0,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
+
+
+def life_project_result(db: Session, row: LifeProject) -> dict:
+    task_counts = db.execute(
+        select(func.count(LifeProjectTask.id), func.count(LifeProjectTask.id).filter(LifeProjectTask.status == "done"))
+        .where(LifeProjectTask.owner_id == row.owner_id, LifeProjectTask.project_id == row.id)
+    ).one()
+    return {
+        "id": row.id,
+        "goal_id": row.goal_id,
+        "title": row.title,
+        "description": row.description,
+        "starts_on": row.starts_on,
+        "due_date": row.due_date,
+        "status": row.status,
+        "task_count": task_counts[0] or 0,
+        "completed_task_count": task_counts[1] or 0,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
+
+
+def habit_result(row: Habit, logs: list[HabitCheckIn]) -> dict:
+    local_today = datetime.now(timezone.utc).astimezone(ZoneInfo(row.timezone)).date()
+    completed_days = {item.day for item in logs if item.completed and item.day >= local_today - timedelta(days=6)}
+    return {
+        "id": row.id,
+        "title": row.title,
+        "description": row.description,
+        "frequency": row.frequency,
+        "target_per_week": row.target_per_week,
+        "starts_on": row.starts_on,
+        "reminder_time": row.reminder_time,
+        "timezone": row.timezone,
+        "status": row.status,
+        "done_today": local_today in completed_days,
+        "completed_last_7_days": len(completed_days),
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
+
+
+def owned_life_task(db: Session, user: User, task_id: str) -> LifeProjectTask:
+    row = db.scalar(select(LifeProjectTask).where(LifeProjectTask.id == task_id, LifeProjectTask.owner_id == user.id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Project task not found")
+    return row
+
+
+def owned_life_goal(db: Session, user: User, goal_id: str) -> LifeGoal:
+    row = db.scalar(select(LifeGoal).where(LifeGoal.id == goal_id, LifeGoal.owner_id == user.id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Goal not found")
+    return row
+
+
+def owned_life_project(db: Session, user: User, project_id: str) -> LifeProject:
+    row = db.scalar(select(LifeProject).where(LifeProject.id == project_id, LifeProject.owner_id == user.id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return row
+
+
+def owned_habit(db: Session, user: User, habit_id: str) -> Habit:
+    row = db.scalar(select(Habit).where(Habit.id == habit_id, Habit.owner_id == user.id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Habit not found")
+    return row
+
+
 def safe_file_path(storage_key: str) -> Path:
     candidate = (UPLOAD_ROOT / storage_key).resolve()
     try:
@@ -456,12 +568,490 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user))
         )
     )
     due = [r for r in reminders if _as_utc(r.due_at).astimezone(ZoneInfo(user.timezone)).date() <= local_now.date()]
+    suggested_actions: list[dict] = []
+    seen_actions: set[tuple[str, str]] = set()
+
+    def suggest(score: int, target_type: str, target_id: str, title: str, reason: str, due_date: str | None = None, project_id: str | None = None):
+        identity = (target_type, target_id)
+        if identity in seen_actions:
+            return
+        seen_actions.add(identity)
+        suggested_actions.append({
+            "score": score,
+            "target_type": target_type,
+            "target_id": target_id,
+            "project_id": project_id,
+            "title": title,
+            "reason": reason,
+            "due_date": due_date,
+        })
+
+    for reminder in sorted(due, key=lambda item: item.due_at):
+        local_due = _as_utc(reminder.due_at).astimezone(ZoneInfo(user.timezone)).date()
+        is_overdue = local_due < local_now.date()
+        suggest(100 if is_overdue else 90, "reminder", reminder.id, reminder.title,
+                "This reminder is overdue." if is_overdue else "This reminder is due today.", local_due.isoformat())
+
+    tasks = list(db.execute(
+        select(LifeProjectTask, LifeProject.title)
+        .join(LifeProject, LifeProject.id == LifeProjectTask.project_id)
+        .where(
+            LifeProjectTask.owner_id == user.id,
+            LifeProjectTask.status == "open",
+            LifeProject.status == "active",
+            LifeProjectTask.due_date.is_not(None),
+            LifeProjectTask.due_date <= local_now.date() + timedelta(days=7),
+        )
+        .order_by(LifeProjectTask.due_date.asc())
+        .limit(20)
+    ))
+    for task, project_title in tasks:
+        overdue = task.due_date < local_now.date()
+        due_today = task.due_date == local_now.date()
+        suggest(98 if overdue else 88 if due_today else 70, "project_task", task.id, task.title,
+                f"{project_title} · " + ("step is overdue." if overdue else "step is due today." if due_today else "step is due this week."),
+                task.due_date.isoformat(), task.project_id)
+
+    habit_rows = list(db.scalars(select(Habit).where(Habit.owner_id == user.id, Habit.status == "active").order_by(Habit.created_at.asc()).limit(50)))
+    if habit_rows:
+        earliest_day = local_now.date() - timedelta(days=8)
+        logs = list(db.scalars(select(HabitCheckIn).where(
+            HabitCheckIn.owner_id == user.id,
+            HabitCheckIn.habit_id.in_([item.id for item in habit_rows]),
+            HabitCheckIn.day >= earliest_day,
+        )))
+        logs_by_habit: dict[str, list[HabitCheckIn]] = defaultdict(list)
+        for log in logs:
+            logs_by_habit[log.habit_id].append(log)
+        for habit in habit_rows:
+            local_day = now.astimezone(ZoneInfo(habit.timezone)).date()
+            completed_days = {item.day for item in logs_by_habit[habit.id] if item.completed and item.day >= local_day - timedelta(days=6)}
+            if habit.frequency == "daily" and local_day not in completed_days:
+                suggest(55, "habit", habit.id, habit.title,
+                        f"Today’s check-in is still open · {len(completed_days)}/{habit.target_per_week} this week.",
+                        local_day.isoformat())
+            elif habit.frequency == "weekly" and len(completed_days) < habit.target_per_week:
+                suggest(45, "habit", habit.id, habit.title,
+                        f"{len(completed_days)}/{habit.target_per_week} check-ins in the last seven days.")
+
+    suggested_actions.sort(key=lambda item: (-item["score"], item["due_date"] or "9999-12-31", item["title"].casefold()))
+    for action in suggested_actions:
+        action.pop("score")
     return {
         "today": local_now.date().isoformat(),
         "needs_attention": [reminder_result(r) for r in due],
         "upcoming": [reminder_result(r) for r in reminders if _as_utc(r.due_at) > now][:8],
         "upcoming_trips": [trip_result(trip) for trip in trips],
         "recent_captures": [capture_result(c) for c in captures],
+        "suggested_actions": suggested_actions[:3],
+    }
+
+
+@app.get("/api/v1/life/goals", response_model=list[LifeGoalOut])
+def list_life_goals(
+    include_archived: bool = False,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    statement = select(LifeGoal).where(LifeGoal.owner_id == user.id)
+    if not include_archived:
+        statement = statement.where(LifeGoal.status != "archived")
+    rows = list(db.scalars(statement.order_by(LifeGoal.priority.asc(), LifeGoal.target_date.asc().nullslast(), LifeGoal.created_at.desc())))
+    return [life_goal_result(db, row) for row in rows]
+
+
+@app.post("/api/v1/life/goals", response_model=LifeGoalOut, status_code=201)
+def create_life_goal(payload: LifeGoalCreate, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    row = LifeGoal(owner_id=user.id, **payload.model_dump())
+    db.add(row)
+    db.flush()
+    audit(db, user.id, "life.goal_created", row.id)
+    db.commit()
+    db.refresh(row)
+    return life_goal_result(db, row)
+
+
+@app.patch("/api/v1/life/goals/{goal_id}", response_model=LifeGoalOut)
+def update_life_goal(
+    goal_id: str,
+    payload: LifeGoalUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    row = owned_life_goal(db, user, goal_id)
+    values = payload.model_dump(exclude_unset=True)
+    for key in ("title", "description", "priority", "status"):
+        if key in values and values[key] is None:
+            raise HTTPException(status_code=422, detail=f"{key} cannot be cleared")
+    for key, value in values.items():
+        setattr(row, key, value)
+    row.updated_at = utc_now()
+    audit(db, user.id, "life.goal_updated", row.id)
+    db.commit()
+    db.refresh(row)
+    return life_goal_result(db, row)
+
+
+@app.delete("/api/v1/life/goals/{goal_id}", status_code=204)
+def delete_life_goal(goal_id: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    row = owned_life_goal(db, user, goal_id)
+    audit(db, user.id, "life.goal_deleted", row.id)
+    db.delete(row)
+    db.commit()
+    return None
+
+
+@app.get("/api/v1/life/projects", response_model=list[LifeProjectOut])
+def list_life_projects(
+    include_archived: bool = False,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    statement = select(LifeProject).where(LifeProject.owner_id == user.id)
+    if not include_archived:
+        statement = statement.where(LifeProject.status != "archived")
+    rows = list(db.scalars(statement.order_by(LifeProject.due_date.asc().nullslast(), LifeProject.created_at.desc())))
+    return [life_project_result(db, row) for row in rows]
+
+
+@app.post("/api/v1/life/projects", response_model=LifeProjectOut, status_code=201)
+def create_life_project(
+    payload: LifeProjectCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    values = payload.model_dump()
+    if values["goal_id"] is not None:
+        owned_life_goal(db, user, values["goal_id"])
+    row = LifeProject(owner_id=user.id, **values)
+    db.add(row)
+    db.flush()
+    audit(db, user.id, "life.project_created", row.id)
+    db.commit()
+    db.refresh(row)
+    return life_project_result(db, row)
+
+
+@app.patch("/api/v1/life/projects/{project_id}", response_model=LifeProjectOut)
+def update_life_project(
+    project_id: str,
+    payload: LifeProjectUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    row = owned_life_project(db, user, project_id)
+    values = payload.model_dump(exclude_unset=True)
+    for key in ("title", "description", "status"):
+        if key in values and values[key] is None:
+            raise HTTPException(status_code=422, detail=f"{key} cannot be cleared")
+    if values.get("goal_id") is not None:
+        owned_life_goal(db, user, values["goal_id"])
+    starts_on = values.get("starts_on", row.starts_on)
+    due_date = values.get("due_date", row.due_date)
+    if starts_on and due_date and due_date < starts_on:
+        raise HTTPException(status_code=422, detail="Project due date must be on or after its start date")
+    for key, value in values.items():
+        setattr(row, key, value)
+    row.updated_at = utc_now()
+    audit(db, user.id, "life.project_updated", row.id)
+    db.commit()
+    db.refresh(row)
+    return life_project_result(db, row)
+
+
+@app.delete("/api/v1/life/projects/{project_id}", status_code=204)
+def delete_life_project(project_id: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    row = owned_life_project(db, user, project_id)
+    audit(db, user.id, "life.project_deleted", row.id)
+    db.delete(row)
+    db.commit()
+    return None
+
+
+@app.get("/api/v1/life/projects/{project_id}/tasks", response_model=list[LifeProjectTaskOut])
+def list_life_project_tasks(
+    project_id: str,
+    include_archived: bool = False,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    owned_life_project(db, user, project_id)
+    statement = select(LifeProjectTask).where(LifeProjectTask.owner_id == user.id, LifeProjectTask.project_id == project_id)
+    if not include_archived:
+        statement = statement.where(LifeProjectTask.status != "archived")
+    return list(db.scalars(statement.order_by(LifeProjectTask.position.asc(), LifeProjectTask.created_at.asc())))
+
+
+@app.post("/api/v1/life/projects/{project_id}/tasks", response_model=LifeProjectTaskOut, status_code=201)
+def create_life_project_task(
+    project_id: str,
+    payload: LifeProjectTaskCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    owned_life_project(db, user, project_id)
+    position = db.scalar(
+        select(func.coalesce(func.max(LifeProjectTask.position), -1)).where(
+            LifeProjectTask.owner_id == user.id,
+            LifeProjectTask.project_id == project_id,
+        )
+    )
+    row = LifeProjectTask(owner_id=user.id, project_id=project_id, position=(position or 0) + 1, **payload.model_dump())
+    db.add(row)
+    db.flush()
+    audit(db, user.id, "life.project_task_created", row.id)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@app.patch("/api/v1/life/project-tasks/{task_id}", response_model=LifeProjectTaskOut)
+def update_life_project_task(
+    task_id: str,
+    payload: LifeProjectTaskUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    row = owned_life_task(db, user, task_id)
+    values = payload.model_dump(exclude_unset=True)
+    if "title" in values and values["title"] is None:
+        raise HTTPException(status_code=422, detail="Task title cannot be cleared")
+    for key, value in values.items():
+        setattr(row, key, value)
+    if values.get("status") == "done":
+        row.completed_at = utc_now()
+    elif values.get("status") == "open":
+        row.completed_at = None
+    row.updated_at = utc_now()
+    audit(db, user.id, "life.project_task_updated", row.id)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@app.delete("/api/v1/life/project-tasks/{task_id}", status_code=204)
+def delete_life_project_task(task_id: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    row = owned_life_task(db, user, task_id)
+    audit(db, user.id, "life.project_task_deleted", row.id)
+    db.delete(row)
+    db.commit()
+    return None
+
+
+@app.get("/api/v1/life/habits", response_model=list[HabitOut])
+def list_habits(
+    include_archived: bool = False,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    statement = select(Habit).where(Habit.owner_id == user.id)
+    if not include_archived:
+        statement = statement.where(Habit.status == "active")
+    rows = list(db.scalars(statement.order_by(Habit.status.asc(), Habit.created_at.desc())))
+    if not rows:
+        return []
+    today = datetime.now(timezone.utc).astimezone(ZoneInfo(user.timezone)).date()
+    logs = list(db.scalars(
+        select(HabitCheckIn).where(
+            HabitCheckIn.owner_id == user.id,
+            HabitCheckIn.habit_id.in_([row.id for row in rows]),
+            HabitCheckIn.day >= today - timedelta(days=9),
+        )
+    ))
+    by_habit: dict[str, list[HabitCheckIn]] = defaultdict(list)
+    for log in logs:
+        by_habit[log.habit_id].append(log)
+    return [habit_result(row, by_habit[row.id]) for row in rows]
+
+
+@app.post("/api/v1/life/habits", response_model=HabitOut, status_code=201)
+def create_habit(payload: HabitCreate, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    valid_timezone(payload.timezone)
+    row = Habit(owner_id=user.id, **payload.model_dump())
+    db.add(row)
+    db.flush()
+    audit(db, user.id, "life.habit_created", row.id)
+    db.commit()
+    db.refresh(row)
+    return habit_result(row, [])
+
+
+@app.patch("/api/v1/life/habits/{habit_id}", response_model=HabitOut)
+def update_habit(
+    habit_id: str,
+    payload: HabitUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    row = owned_habit(db, user, habit_id)
+    values = payload.model_dump(exclude_unset=True)
+    for key in ("title", "description", "frequency", "target_per_week", "starts_on", "timezone", "status"):
+        if key in values and values[key] is None:
+            raise HTTPException(status_code=422, detail=f"{key} cannot be cleared")
+    if values.get("timezone") is not None:
+        valid_timezone(values["timezone"])
+    for key, value in values.items():
+        setattr(row, key, value)
+    row.updated_at = utc_now()
+    audit(db, user.id, "life.habit_updated", row.id)
+    db.commit()
+    db.refresh(row)
+    logs = list(db.scalars(select(HabitCheckIn).where(
+        HabitCheckIn.owner_id == user.id,
+        HabitCheckIn.habit_id == row.id,
+        HabitCheckIn.day >= datetime.now(timezone.utc).astimezone(ZoneInfo(row.timezone)).date() - timedelta(days=9),
+    )))
+    return habit_result(row, logs)
+
+
+@app.delete("/api/v1/life/habits/{habit_id}", status_code=204)
+def delete_habit(habit_id: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    row = owned_habit(db, user, habit_id)
+    audit(db, user.id, "life.habit_deleted", row.id)
+    db.delete(row)
+    db.commit()
+    return None
+
+
+@app.get("/api/v1/life/habits/{habit_id}/check-ins", response_model=list[HabitCheckInOut])
+def list_habit_check_ins(
+    habit_id: str,
+    days: int = Query(default=30, ge=1, le=90),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    habit = owned_habit(db, user, habit_id)
+    today = datetime.now(timezone.utc).astimezone(ZoneInfo(habit.timezone)).date()
+    return list(db.scalars(
+        select(HabitCheckIn)
+        .where(HabitCheckIn.owner_id == user.id, HabitCheckIn.habit_id == habit_id, HabitCheckIn.day >= today - timedelta(days=days - 1))
+        .order_by(HabitCheckIn.day.desc())
+    ))
+
+
+@app.post("/api/v1/life/habits/{habit_id}/check-ins", response_model=HabitCheckInOut)
+def upsert_habit_check_in(
+    habit_id: str,
+    payload: HabitCheckInCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    habit = owned_habit(db, user, habit_id)
+    today = datetime.now(timezone.utc).astimezone(ZoneInfo(habit.timezone)).date()
+    if payload.day < habit.starts_on or payload.day > today:
+        raise HTTPException(status_code=422, detail="Check-in date must be between the habit start date and today")
+    row = db.scalar(select(HabitCheckIn).where(
+        HabitCheckIn.owner_id == user.id,
+        HabitCheckIn.habit_id == habit_id,
+        HabitCheckIn.day == payload.day,
+    ))
+    if row is None:
+        row = HabitCheckIn(owner_id=user.id, habit_id=habit_id, **payload.model_dump())
+        db.add(row)
+    else:
+        row.completed = payload.completed
+        row.note = payload.note
+        row.updated_at = utc_now()
+    audit(db, user.id, "life.habit_check_in_saved", habit_id)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@app.post("/api/v1/agent/ask")
+def ask_agent(payload: AgentAskIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Run one bounded, read-only agent tool against the authenticated account."""
+    message = payload.message.strip()
+    if is_unsupported_write(message):
+        return {
+            "request_id": str(uuid4()),
+            "state": "unsupported",
+            "verified": False,
+            "tool": None,
+            "message": "I can look up saved items and reminders, but chat can't create, change, complete, or send anything yet. Use Add for a new reminder; I can still help find an existing one.",
+            "sources": [],
+            "completed_at": None,
+        }
+    tool_id = select_tool(message)
+    spec = TOOL_REGISTRY[tool_id]
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SET LOCAL statement_timeout = '5000ms'"))
+    sources: list[dict] = []
+    now = utc_now()
+
+    if tool_id == "dashboard.read":
+        overview = dashboard(db, user)
+        reminder_sources = list({row["id"]: row for row in overview["needs_attention"] + overview["upcoming"]}.values())
+        for reminder in reminder_sources[:8]:
+            sources.append({
+                "type": "reminder", "id": reminder["id"], "title": reminder["title"],
+                "detail": _as_utc(reminder["due_at"]).astimezone(ZoneInfo(user.timezone)).strftime("%a, %b %d · %I:%M %p"),
+            })
+        for trip in overview["upcoming_trips"][:3]:
+            sources.append({"type": "trip", "id": trip["id"], "title": trip["destination"], "detail": trip["title"]})
+        for capture in overview["recent_captures"][:3]:
+            sources.append({"type": "capture", "id": capture["id"], "title": capture["title"], "detail": capture["kind"]})
+        attention = overview["needs_attention"]
+        if attention:
+            first = attention[0]
+            response_message = f"{len(attention)} item{'s' if len(attention) != 1 else ''} need your attention today. The next one is {first['title']}."
+        elif sources:
+            response_message = "Nothing in your saved schedule needs attention today. Your upcoming plans and recent saves are below."
+        else:
+            response_message = "Nothing in your saved schedule needs attention today, and there are no other saved plans or records to show yet."
+    elif tool_id == "reminders.list":
+        reminders = list(db.scalars(
+            select(Reminder)
+            .where(Reminder.owner_id == user.id, Reminder.status == "active")
+            .order_by(Reminder.due_at.asc())
+            .limit(100)
+        ))
+        lower = message.casefold()
+        if any(term in lower for term in ("payment", "payments", "bill", "bills", "fatur", "pages")):
+            reminders = [row for row in reminders if row.kind == "payment"]
+            label = "payment"
+        elif any(term in lower for term in ("passport", "expire", "expiration", "deadline", "afat", "skadon")):
+            reminders = [row for row in reminders if row.kind in {"expiration", "deadline"}]
+            label = "document and deadline"
+        else:
+            label = "reminder"
+        for row in reminders[:8]:
+            sources.append({
+                "type": "reminder", "id": row.id, "title": row.title,
+                "detail": _as_utc(row.due_at).astimezone(ZoneInfo(user.timezone)).strftime("%a, %b %d · %I:%M %p"),
+            })
+        response_message = (
+            f"I found {len(reminders)} active {label}{'s' if len(reminders) != 1 else ''}."
+            if reminders else f"I couldn't find any active {label}s in your saved items."
+        )
+    else:
+        results = search(q=message, db=db, user=user)
+        for capture in results["captures"][:6]:
+            sources.append({"type": "capture", "id": capture["id"], "title": capture["title"], "detail": capture["kind"]})
+        for reminder in results["reminders"][:4]:
+            sources.append({
+                "type": "reminder", "id": reminder["id"], "title": reminder["title"],
+                "detail": _as_utc(reminder["due_at"]).astimezone(ZoneInfo(user.timezone)).strftime("%a, %b %d · %I:%M %p"),
+            })
+        for trip in results["trips"][:4]:
+            sources.append({"type": "trip", "id": trip["id"], "title": trip["destination"], "detail": trip["title"]})
+        response_message = (
+            f"I found {len(sources)} saved item{'s' if len(sources) != 1 else ''} that may help. Open a result to see its original details."
+            if sources else "I couldn't find a match in your saved PINGO items. Try a name, place, date, or a word from the original note."
+        )
+
+    # Every returned source is produced by account-scoped database queries above.
+    # A read tool is successful only after its verified result has been assembled.
+    audit(db, user.id, f"agent.{tool_id.replace('.', '_')}")
+    db.commit()
+    return {
+        "request_id": str(uuid4()),
+        "state": "completed",
+        "verified": True,
+        "tool": {"id": spec.id, **tool_metadata(spec)},
+        "message": response_message,
+        "sources": sources,
+        "completed_at": now,
     }
 
 
@@ -980,6 +1570,27 @@ def search(q: str = Query(min_length=1, max_length=200), db: Session = Depends(g
     }
 
 
+@app.get("/api/v1/search/semantic")
+def semantic_capture_search(
+    q: str = Query(min_length=2, max_length=500),
+    top_k: int = Query(default=30, ge=1, le=50),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    try:
+        ranked = semantic_search(db, user, q, top_k)
+    except SemanticSearchUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    db.commit()
+    return {
+        "provider": "local-ollama",
+        "model": SEMANTIC_SEARCH_MODEL,
+        "captures": [{**capture_result(row), "similarity": round(score, 4)} for row, score in ranked],
+        "reminders": [],
+        "trips": [],
+    }
+
+
 @app.post("/api/v1/reminders", response_model=ReminderOut, status_code=201)
 def create_reminder(payload: ReminderCreate, db: Session = Depends(get_db), user: User = Depends(current_user)):
     if payload.capture_id:
@@ -1312,7 +1923,11 @@ def unregister_push_device(device_id: str, db: Session = Depends(get_db), user: 
 
 
 @app.get("/api/v1/notifications/status")
-def notification_status(db: Session = Depends(get_db), user: User = Depends(current_user)):
+def notification_status(
+    device_id: str | None = Query(default=None, min_length=8, max_length=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
     devices = db.scalar(
         select(func.count(PushDevice.id)).where(PushDevice.owner_id == user.id, PushDevice.enabled.is_(True))
     ) or 0
@@ -1328,7 +1943,21 @@ def notification_status(db: Session = Depends(get_db), user: User = Depends(curr
             NotificationDelivery.status == "failed",
         )
     ) or 0
-    return {"push_devices": devices, "pending": pending, "failed": failed}
+    current_device_registered = False
+    if device_id:
+        current_device_registered = db.scalar(
+            select(func.count(PushDevice.id)).where(
+                PushDevice.owner_id == user.id,
+                PushDevice.device_id == device_id,
+                PushDevice.enabled.is_(True),
+            )
+        ) > 0
+    return {
+        "push_devices": devices,
+        "pending": pending,
+        "failed": failed,
+        "current_device_registered": current_device_registered,
+    }
 
 
 @app.get("/api/v1/me/export")
@@ -1345,8 +1974,22 @@ def export_account(db: Session = Depends(get_db), user: User = Depends(current_u
     payment_events = list(
         db.scalars(select(PaymentEvent).where(PaymentEvent.owner_id == user.id).order_by(PaymentEvent.paid_at.asc()))
     )
+    life_goals = list(db.scalars(select(LifeGoal).where(LifeGoal.owner_id == user.id)))
+    life_projects = list(db.scalars(
+        select(LifeProject).options(selectinload(LifeProject.tasks)).where(LifeProject.owner_id == user.id)
+    ))
+    life_project_tasks = list(db.scalars(
+        select(LifeProjectTask).where(LifeProjectTask.owner_id == user.id).order_by(LifeProjectTask.created_at.asc())
+    ))
+    habits = list(db.scalars(select(Habit).where(Habit.owner_id == user.id)))
+    habit_check_ins = list(db.scalars(
+        select(HabitCheckIn).where(HabitCheckIn.owner_id == user.id).order_by(HabitCheckIn.day.asc())
+    ))
+    logs_by_habit: dict[str, list[HabitCheckIn]] = defaultdict(list)
+    for log in habit_check_ins:
+        logs_by_habit[log.habit_id].append(log)
     payload = {
-        "format": "pingo-export-v1",
+        "format": "pingo-export-v2",
         "exported_at": utc_now().isoformat(),
         "user": {
             "email": user.email,
@@ -1367,6 +2010,40 @@ def export_account(db: Session = Depends(get_db), user: User = Depends(current_u
             }
             for item in payment_events
         ],
+        "life_planning": {
+            "goals": [life_goal_result(db, item) for item in life_goals],
+            "projects": [life_project_result(db, item) for item in life_projects],
+            "project_tasks": [
+                {
+                    "id": item.id,
+                    "project_id": item.project_id,
+                    "title": item.title,
+                    "due_date": item.due_date,
+                    "status": item.status,
+                    "position": item.position,
+                    "completed_at": item.completed_at,
+                    "created_at": item.created_at,
+                    "updated_at": item.updated_at,
+                }
+                for item in life_project_tasks
+            ],
+            "habits": [
+                habit_result(item, logs_by_habit[item.id])
+                for item in habits
+            ],
+            "habit_check_ins": [
+                {
+                    "id": item.id,
+                    "habit_id": item.habit_id,
+                    "day": item.day,
+                    "completed": item.completed,
+                    "note": item.note,
+                    "created_at": item.created_at,
+                    "updated_at": item.updated_at,
+                }
+                for item in habit_check_ins
+            ],
+        },
         "attachments": [],
     }
     archive = io.BytesIO()
@@ -1391,7 +2068,7 @@ def export_account(db: Session = Depends(get_db), user: User = Depends(current_u
 
 
 def _json_default(value):
-    if isinstance(value, datetime):
+    if isinstance(value, (datetime, date)):
         return value.isoformat()
     return value
 

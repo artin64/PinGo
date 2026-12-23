@@ -79,6 +79,7 @@ export default function AppLayout() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'fade' }}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="agent" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="memory/index" />
         <Stack.Screen name="memory/[id]" />
         <Stack.Screen name="money" />
@@ -87,6 +88,7 @@ export default function AppLayout() {
         <Stack.Screen name="trips/index" />
         <Stack.Screen name="trips/[id]" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="settings/permissions" options={{ animation: 'slide_from_right' }} />
       </Stack>
       <BottomNavigation />
     </View>

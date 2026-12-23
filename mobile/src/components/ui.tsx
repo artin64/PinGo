@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { usePingoTheme } from '@/lib/theme';
+import { userFacingError } from '@/lib/user-facing-error';
 
 const symbols = {
   home: { ios: 'house.fill', android: 'home', web: 'home' },
@@ -163,7 +164,11 @@ export function Field({ label, value, onChangeText, placeholder, multiline, keyb
 export function ErrorMessage({ message }: { message: string | null | undefined }) {
   const colors = usePingoTheme();
   if (!message) return null;
-  return <TextBlock size="small" color={colors.danger} style={{ marginTop: 10 }}>{message}</TextBlock>;
+  return (
+    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 14, lineHeight: 20, marginTop: 10 }}>
+      {userFacingError(message)}
+    </Text>
+  );
 }
 
 export function SectionHeading({ title, action, style }: { title: string; action?: ReactNode; style?: StyleProp<ViewStyle> }) {

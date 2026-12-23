@@ -247,3 +247,30 @@ def test_worker_claims_each_accounts_due_reminders_once(client: TestClient, monk
     for owner_id, _headers, index in owners:
         assert by_owner[owner_id] == f"ExpoPushToken[owner-{index}-token-123456789]"
     assert worker._claim_due_attempts() == []
+
+
+def test_notification_status_reports_only_the_signed_in_accounts_device(client: TestClient) -> None:
+    _account_a, headers_a = register(client, "push-status-a@example.com")
+    _account_b, headers_b = register(client, "push-status-b@example.com")
+    device_id = "device-status-a"
+    registered = client.put(
+        "/api/v1/push/devices",
+        headers=headers_a,
+        json={
+            "device_id": device_id,
+            "expo_push_token": "ExpoPushToken[push-status-device-token-123456789]",
+            "platform": "android",
+            "show_details": False,
+        },
+    )
+    assert registered.status_code == 200, registered.text
+
+    owner_status = client.get(f"/api/v1/notifications/status?device_id={device_id}", headers=headers_a)
+    assert owner_status.status_code == 200
+    assert owner_status.json()["current_device_registered"] is True
+    assert owner_status.json()["push_devices"] == 1
+
+    foreign_status = client.get(f"/api/v1/notifications/status?device_id={device_id}", headers=headers_b)
+    assert foreign_status.status_code == 200
+    assert foreign_status.json()["current_device_registered"] is False
+    assert foreign_status.json()["push_devices"] == 0

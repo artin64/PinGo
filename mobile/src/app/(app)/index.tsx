@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ActionButton, Badge, ErrorMessage, Field, PingoIcon, Screen, SectionHeading, Surface, TextBlock } from '@/components/ui';
 import { DailyBrief } from '@/components/daily-brief';
+import { resolveBuddyState } from '@/features/buddy/buddy.config';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { usePingoTheme } from '@/lib/theme';
+import { userFacingError } from '@/lib/user-facing-error';
 import type { Reminder } from '@/lib/types';
 
 function dateLabel(value: string) {
@@ -82,17 +84,25 @@ export default function TodayScreen() {
   const user = useSession((state) => state.user);
   const [actionError, setActionError] = useState<string | null>(null);
   const [homeSearch, setHomeSearch] = useState('');
+  const [completedAt, setCompletedAt] = useState<number | null>(null);
   const client = useQueryClient();
   const query = useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard });
+  useEffect(() => {
+    if (completedAt === null) return undefined;
+    const remaining = Math.max(0, 2350 - (Date.now() - completedAt));
+    const timeout = setTimeout(() => setCompletedAt(null), remaining);
+    return () => clearTimeout(timeout);
+  }, [completedAt]);
   const complete = useMutation({
     mutationFn: api.completeReminder,
     onSuccess: () => {
       setActionError(null);
+      setCompletedAt(Date.now());
       client.invalidateQueries({ queryKey: ['dashboard'] });
       client.invalidateQueries({ queryKey: ['reminders'] });
       client.invalidateQueries({ queryKey: ['payments', 'overview'] });
     },
-    onError: (cause) => setActionError(cause instanceof Error ? cause.message : 'Could not complete this reminder.'),
+    onError: (cause) => setActionError(userFacingError(cause, 'We couldn’t update this reminder. Try again.')),
   });
 
   const now = new Date();
@@ -102,6 +112,19 @@ export default function TodayScreen() {
   const displayName = firstName ? `${firstName.slice(0, 1).toUpperCase()}${firstName.slice(1)}` : '';
   const attention = query.data?.needs_attention ?? [];
   const upcoming = query.data?.upcoming ?? [];
+  const suggestedActions = query.data?.suggested_actions ?? [];
+  const buddyState = resolveBuddyState({
+    error: query.isError || Boolean(actionError),
+    processing: query.isLoading,
+    overdue: attention.some((reminder) => new Date(reminder.due_at).getTime() < now.getTime()),
+    needsAttention: attention.length > 0,
+    completed: completedAt !== null,
+  });
+  const isOverviewEmpty = Boolean(query.data
+    && attention.length === 0
+    && upcoming.length === 0
+    && query.data.upcoming_trips.length === 0
+    && query.data.recent_captures.length === 0);
   const openMemorySearch = () => {
     const term = homeSearch.trim();
     router.push(term ? { pathname: '/(app)/memory', params: { q: term } } : '/(app)/memory');
@@ -116,9 +139,11 @@ export default function TodayScreen() {
         userInitial={user?.email.slice(0, 1).toUpperCase() || 'P'}
         attentionCount={attention.length}
         upcomingCount={upcoming.length}
+        buddyState={buddyState}
         loading={query.isLoading}
         error={query.isError}
         onCapture={() => router.push('/capture')}
+        onAsk={() => router.push('/(app)/agent')}
         onSettings={() => router.push('/(app)/settings')}
       />
 
@@ -138,11 +163,23 @@ export default function TodayScreen() {
       {actionError ? <ErrorMessage message={actionError} /> : null}
       {query.isError ? <View style={{ marginTop: 12 }}><ActionButton title="Try again" icon="arrow" variant="secondary" onPress={() => query.refetch()} /></View> : null}
 
-      <SectionHeading title="Needs attention" style={{ marginTop: 25 }} action={<Pressable onPress={() => router.push('/(app)/life')} accessibilityRole="button" style={styles.sectionAction}><TextBlock size="small" color={colors.accent}>See all</TextBlock></Pressable>} />
+      <SectionHeading
+        title={isOverviewEmpty ? 'A good place to start' : 'Needs attention'}
+        style={{ marginTop: 25 }}
+        action={!isOverviewEmpty ? <Pressable onPress={() => router.push('/(app)/life')} accessibilityRole="button" style={styles.sectionAction}><TextBlock size="small" color={colors.accent}>See all</TextBlock></Pressable> : undefined}
+      />
       {query.isLoading ? <Surface><TextBlock size="small" color={colors.secondary}>Loading your reminders…</TextBlock></Surface>
         : attention.length ? <View style={{ gap: 10, marginBottom: 19 }}>
           {attention.slice(0, 4).map((item) => <ReminderRow key={item.id} reminder={item} onComplete={(reminder) => complete.mutate({ id: reminder.id, due_at: reminder.due_at })} busy={complete.isPending && complete.variables?.id === item.id} />)}
-        </View> : !query.isError ? <Surface tone="raised" style={styles.calmEmpty}>
+        </View> : isOverviewEmpty ? <Surface tone="raised" style={styles.overviewEmpty}>
+          <View style={[styles.overviewEmptyIcon, { backgroundColor: colors.blueSoft }]}><PingoIcon name="sparkles" size={21} color={colors.blue} /></View>
+          <TextBlock size="subheading" style={{ fontWeight: '600', textAlign: 'center' }}>Keep one important thing close</TextBlock>
+          <TextBlock size="small" color={colors.secondary} style={{ textAlign: 'center' }}>Save a photo, document, link or note. Add a date whenever you’re ready.</TextBlock>
+          <View style={{ width: '100%', gap: 9 }}>
+            <ActionButton title="Save a memory" icon="add" onPress={() => router.push('/capture')} />
+            <ActionButton title="Create a reminder" variant="secondary" onPress={() => router.push('/capture?type=deadline')} />
+          </View>
+        </Surface> : !query.isError ? <Surface tone="raised" style={styles.calmEmpty}>
           <View style={[styles.emptyIcon, { backgroundColor: colors.accentSoft }]}><PingoIcon name="check" size={20} color={colors.accent} /></View>
           <View style={{ flex: 1 }}><TextBlock style={{ fontWeight: '600' }}>Nothing urgent right now</TextBlock><TextBlock size="small" color={colors.secondary} style={{ marginTop: 3 }}>We’ll keep your upcoming payments and dates close.</TextBlock></View>
         </Surface> : null}
@@ -150,6 +187,35 @@ export default function TodayScreen() {
       {upcoming.length ? <>
         <SectionHeading title="Coming up" action={<Pressable onPress={() => router.push('/(app)/life')} accessibilityRole="button" style={styles.sectionAction}><TextBlock size="small" color={colors.accent}>Open Life</TextBlock></Pressable>} />
         <View style={{ gap: 10, marginBottom: 20 }}>{upcoming.slice(0, 3).map((item) => <ReminderRow key={item.id} reminder={item} onComplete={(reminder) => complete.mutate({ id: reminder.id, due_at: reminder.due_at })} busy={complete.isPending && complete.variables?.id === item.id} />)}</View>
+      </> : null}
+
+      {suggestedActions.length ? <>
+        <SectionHeading title="A few useful next steps" />
+        <View style={{ gap: 9, marginBottom: 20 }}>
+          {suggestedActions.map((action) => <Pressable
+            key={`${action.target_type}:${action.target_id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${action.title}. ${action.reason}`}
+            onPress={() => {
+              if (action.target_type === 'reminder') {
+                router.push({ pathname: '/(app)/reminders/[id]', params: { id: action.target_id } });
+              } else if (action.target_type === 'project_task' && action.project_id) {
+                router.push({ pathname: '/(app)/life-planner', params: { tab: 'projects', projectId: action.project_id } });
+              } else if (action.target_type === 'habit') {
+                router.push({ pathname: '/(app)/life-planner', params: { tab: 'habits', habitId: action.target_id } });
+              }
+            }}
+            style={({ pressed }) => [pressed && { opacity: 0.76 }]}
+          >
+            <Surface style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12 }}>
+              <View style={[styles.quickIcon, { backgroundColor: action.target_type === 'reminder' ? colors.warningSoft : colors.accentSoft }]}>
+                <PingoIcon name={action.target_type === 'reminder' ? 'reminder' : 'check'} size={18} color={action.target_type === 'reminder' ? colors.warning : colors.accent} />
+              </View>
+              <View style={{ flex: 1, gap: 3 }}><TextBlock size="small" style={{ fontWeight: '600' }} numberOfLines={1}>{action.title}</TextBlock><TextBlock size="small" color={colors.secondary} numberOfLines={2}>{action.reason}</TextBlock></View>
+              <PingoIcon name="chevron" size={15} color={colors.secondary} />
+            </Surface>
+          </Pressable>)}
+        </View>
       </> : null}
 
       {query.data?.upcoming_trips.length ? <>
@@ -165,8 +231,8 @@ export default function TodayScreen() {
         ))}</View>
       </> : null}
 
-      <SectionHeading title="Recently saved" action={<Pressable onPress={() => router.push('/(app)/memory')} accessibilityRole="button" style={styles.sectionAction}><TextBlock size="small" color={colors.accent}>Memory</TextBlock></Pressable>} />
-      {query.data?.recent_captures.length ? <View style={{ gap: 9, marginBottom: 21 }}>
+      {!isOverviewEmpty ? <SectionHeading title="Recently saved" action={<Pressable onPress={() => router.push('/(app)/memory')} accessibilityRole="button" style={styles.sectionAction}><TextBlock size="small" color={colors.accent}>Memory</TextBlock></Pressable>} /> : null}
+      {!isOverviewEmpty && query.data?.recent_captures.length ? <View style={{ gap: 9, marginBottom: 21 }}>
         {query.data.recent_captures.slice(0, 3).map((item) => <Pressable key={item.id} onPress={() => router.push(`/(app)/memory/${item.id}`)} accessibilityRole="button">
           <Surface style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 12 }}>
             <View style={[styles.recentIcon, { backgroundColor: item.kind === 'note' ? colors.goldSoft : colors.blueSoft }]}><PingoIcon name={item.kind === 'screenshot' ? 'photo' : item.kind === 'document' ? 'document' : item.kind === 'link' ? 'link' : 'note'} size={18} color={item.kind === 'note' ? colors.gold : colors.blue} /></View>
@@ -174,7 +240,7 @@ export default function TodayScreen() {
             <PingoIcon name="chevron" size={16} color={colors.secondary} />
           </Surface>
         </Pressable>)}
-      </View> : !query.isLoading && !query.isError ? <Surface tone="raised" style={{ marginBottom: 21 }}><TextBlock size="small" color={colors.secondary}>Save a note, screenshot, or document and it will be easy to find here.</TextBlock></Surface> : null}
+      </View> : !isOverviewEmpty && !query.isLoading && !query.isError ? <Surface tone="raised" style={{ marginBottom: 21 }}><TextBlock size="small" color={colors.secondary}>Save a note, screenshot, or document and it will be easy to find here.</TextBlock></Surface> : null}
 
       <SectionHeading title="Your PINGO spaces" />
       <View style={{ flexDirection: 'row', gap: 9, marginBottom: 10 }}>
@@ -197,6 +263,8 @@ const styles = {
   emptyCircle: { width: 17, height: 17, borderWidth: 1.5, borderRadius: 9 },
   checkCircle: { width: 22, height: 22, borderRadius: 11, alignItems: 'center' as const, justifyContent: 'center' as const },
   calmEmpty: { flexDirection: 'row' as const, gap: 12, alignItems: 'center' as const, marginBottom: 20 },
+  overviewEmpty: { alignItems: 'center' as const, gap: 12, paddingVertical: 22, marginBottom: 20 },
+  overviewEmptyIcon: { width: 48, height: 48, borderRadius: 17, alignItems: 'center' as const, justifyContent: 'center' as const },
   emptyIcon: { width: 42, height: 42, borderRadius: 15, alignItems: 'center' as const, justifyContent: 'center' as const },
   tripIcon: { width: 45, height: 45, borderRadius: 16, justifyContent: 'center' as const, alignItems: 'center' as const },
   recentIcon: { width: 38, height: 38, borderRadius: 13, justifyContent: 'center' as const, alignItems: 'center' as const },

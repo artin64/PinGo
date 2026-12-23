@@ -31,4 +31,13 @@ ALLOWED_ORIGINS = [
     for origin in os.getenv("CORS_ORIGINS", "http://localhost:8081,http://localhost:19006").split(",")
     if origin.strip()
 ]
+SEMANTIC_SEARCH_PROVIDER = os.getenv("SEMANTIC_SEARCH_PROVIDER", "none").strip().lower()
+SEMANTIC_SEARCH_MODEL = os.getenv("SEMANTIC_SEARCH_MODEL", "embeddinggemma").strip()
+SEMANTIC_SEARCH_URL = os.getenv("SEMANTIC_SEARCH_URL", "http://ollama:11434").rstrip("/")
+if SEMANTIC_SEARCH_PROVIDER not in {"none", "ollama"}:
+    raise RuntimeError("SEMANTIC_SEARCH_PROVIDER must be none or ollama")
+if SEMANTIC_SEARCH_PROVIDER == "ollama":
+    semantic_host = (urlparse(SEMANTIC_SEARCH_URL).hostname or "").lower()
+    if semantic_host not in {"ollama", "localhost", "127.0.0.1", "::1"}:
+        raise RuntimeError("Semantic search accepts local Ollama hosts only")
 

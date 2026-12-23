@@ -46,7 +46,11 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 144
         }
-      ]
+      ],
+      "expo-image",
+      "expo-sharing",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

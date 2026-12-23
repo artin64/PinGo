@@ -82,6 +82,17 @@ export default function LifeScreen() {
         </Pressable>
       </View>
 
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Open goals, projects, and habits"
+        onPress={() => router.push('/(app)/life-planner')}
+        style={({ pressed }) => [styles.plannerLink, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.78 }]}
+      >
+        <View style={[styles.shortcutIcon, { backgroundColor: colors.accentSoft }]}><PingoIcon name="check" size={19} color={colors.accent} /></View>
+        <View style={{ flex: 1 }}><TextBlock size="small" style={{ fontWeight: '600' }}>Goals, projects & habits</TextBlock><TextBlock size="eyebrow" color={colors.secondary} style={{ marginTop: 3 }}>LONG-TERM PLANNING</TextBlock></View>
+        <PingoIcon name="chevron" size={15} color={colors.secondary} />
+      </Pressable>
+
       <SectionHeading title="Your reminders" style={{ marginTop: 23 }} action={<Pressable onPress={() => router.push('/capture?type=deadline')} accessibilityRole="button" style={styles.sectionAction}><TextBlock size="small" color={colors.accent}>+ Add</TextBlock></Pressable>} />
       <View style={styles.filters}>
         {filters.map((item) => {
@@ -151,6 +162,7 @@ const styles = {
   statDivider: { width: 1, height: 33, backgroundColor: '#294057' },
   tripAction: { minHeight: 44, borderRadius: 22, backgroundColor: '#00D68F', paddingHorizontal: 13, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5 },
   shortcutRow: { flexDirection: 'row' as const, gap: 9, marginTop: 11 },
+  plannerLink: { minHeight: 65, borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 11, marginTop: 10 },
   shortcut: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 18, padding: 11, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8 },
   shortcutIcon: { width: 34, height: 34, borderRadius: 12, justifyContent: 'center' as const, alignItems: 'center' as const },
   sectionAction: { minHeight: 44, justifyContent: 'center' as const, paddingHorizontal: 5 },

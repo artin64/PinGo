@@ -33,11 +33,33 @@ Passwords are 10–128 characters and hashed with Argon2. Access tokens last 15 
 | `DELETE` | `/captures/{id}` | Delete an item and its attachment |
 | `GET` | `/captures/{id}/attachment` | Read a private attachment after owner authorization |
 | `GET` | `/search?q=` | Search captures, active reminders and active trips |
-| `GET` | `/dashboard` | Return today's due reminders, upcoming reminders/trips and recent captures |
+| `GET` | `/search/semantic?q=&top_k=` | Rank the account's active captures by cosine similarity using local Ollama embeddings |
+| `GET` | `/dashboard` | Return today's due reminders, upcoming reminders/trips, recent captures and up to three grounded next steps |
+| `POST` | `/agent/ask` | Execute one bounded read-only PINGO tool over the signed-in user's dashboard, reminders, or saved records |
 
-Uploads are capped at 20 MiB by default (`MAX_UPLOAD_BYTES`). Image signatures and decodability are checked; PDFs must open, be unencrypted, contain 1–100 pages and stay under the page-size limit. Image and PDF extraction runs locally in the API container. Search uses PostgreSQL/SQLite full-text-like `ILIKE` matching with simple query cleanup and synonym groups. It is not semantic/vector search.
+Uploads are capped at 20 MiB by default (`MAX_UPLOAD_BYTES`). Image signatures and decodability are checked; PDFs must open, be unencrypted, contain 1–100 pages and stay under the page-size limit. Image and PDF extraction runs locally in the API container. Keyword search uses PostgreSQL/SQLite `ILIKE` matching with simple query cleanup and synonym groups. Optional semantic search is configured separately with `SEMANTIC_SEARCH_PROVIDER=ollama`, `SEMANTIC_SEARCH_MODEL=embeddinggemma` and a local `SEMANTIC_SEARCH_URL`. It lazily embeds up to 5,000 active captures per account, batches uncached text, detects edits by content hash and stores vectors in the owner-RLS `capture_embeddings` table. It returns only capture results; keyword search continues to include reminders and trips. Ollama must be running with the embedding model installed. Details: [local semantic search](SEMANTIC-SEARCH.md).
 
 AI is opt-in per action. `AI_PROVIDER=ollama` uses a local Ollama endpoint; `AI_PROVIDER=gemini` also requires `GEMINI_API_KEY` and explicit per-user consent. The endpoint sends extracted and user-entered text, not the binary original file. Pydantic validates the result, and entity/date source quotes must match the provided text. Date suggestions are never reminders until the user creates one.
+
+`POST /agent/ask` accepts `{"message":"What needs attention today?"}`. The response includes `request_id`, `state`, `verified`, selected tool metadata, a factual response, and source records. The current registry is read-only (`dashboard.read`, `reminders.list`, `memory.search`); it uses the existing authenticated owner filter and conventional search. It does not call an LLM, mutate records, or claim support for tools that do not exist. Agent tool use is added to the account audit log. The endpoint shares the AI-route request limit.
+
+Write requests return `state: "unsupported"`, `verified: false`, and no selected tool. The current UI directs the user to the existing Add flow for creating reminders.
+
+## Goals, projects and habits
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET`, `POST` | `/life/goals` | List or create a goal |
+| `PATCH`, `DELETE` | `/life/goals/{id}` | Update or delete an owned goal |
+| `GET`, `POST` | `/life/projects` | List or create a project; optionally link it to an owned goal |
+| `PATCH`, `DELETE` | `/life/projects/{id}` | Update or delete an owned project and its tasks |
+| `GET`, `POST` | `/life/projects/{id}/tasks` | List or add project steps |
+| `PATCH`, `DELETE` | `/life/project-tasks/{id}` | Update or remove an owned project step |
+| `GET`, `POST` | `/life/habits` | List or create daily/weekly habits |
+| `PATCH`, `DELETE` | `/life/habits/{id}` | Update or archive/delete a habit |
+| `GET`, `POST` | `/life/habits/{id}/check-ins` | List recent check-ins or record a date-specific completion |
+
+Goal, project, task, habit and check-in rows use account ownership filters and PostgreSQL forced RLS. The export contains all life-planning records. Dashboard suggestions are deterministic, sorted from overdue/due reminders, project steps due within seven days and today's unchecked habits; they are not a background AI automation service.
 
 ## Reminders and payments
 
@@ -51,7 +73,7 @@ AI is opt-in per action. `AI_PROVIDER=ollama` uses a local Ollama endpoint; `AI_
 | `GET` | `/payments/overview` | List upcoming payments, monthly totals by currency and payment history |
 | `PUT` | `/push/devices` | Register an Expo push token for the signed-in device |
 | `DELETE` | `/push/devices/{device_id}` | Unregister a device |
-| `GET` | `/notifications/status` | Return this account's registered devices and queue counts |
+| `GET` | `/notifications/status?device_id=` | Return this account's registered devices and queue counts; `current_device_registered` checks an optional device ID only inside the authenticated account |
 
 `due_at` must be ISO 8601 with an offset. The server stores UTC timestamps and keeps the user's IANA time zone for recurring payment wall-clock behavior. Recurrence supports `none`, `weekly`, `monthly` and `yearly`, for payments only. Notice offsets are minutes before the due time; up to five unique offsets are allowed.
 
