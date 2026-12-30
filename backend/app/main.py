@@ -867,7 +867,10 @@ def list_habits(
 @app.post("/api/v1/life/habits", response_model=HabitOut, status_code=201)
 def create_habit(payload: HabitCreate, db: Session = Depends(get_db), user: User = Depends(current_user)):
     valid_timezone(payload.timezone)
-    row = Habit(owner_id=user.id, **payload.model_dump())
+    values = payload.model_dump()
+    if values["starts_on"] is None:
+        values["starts_on"] = datetime.now(timezone.utc).astimezone(ZoneInfo(payload.timezone)).date()
+    row = Habit(owner_id=user.id, **values)
     db.add(row)
     db.flush()
     audit(db, user.id, "life.habit_created", row.id)

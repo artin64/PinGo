@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionButton, ErrorMessage, Field, PingoIcon, Screen, Surface, TextBlock } from '@/components/ui';
+import { PingoMark } from '@/components/pingo-mark';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { usePingoTheme } from '@/lib/theme';
@@ -41,7 +42,7 @@ export default function SignInScreen() {
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, paddingTop: Math.max(insets.top, 18), justifyContent: 'center', paddingBottom: 20 }}>
         <View style={styles.brandRow}>
-          <View style={[styles.brandMark, { backgroundColor: colors.accentSolid }]}><TextBlock color={colors.onAccent} style={{ fontSize: 24, lineHeight: 28, fontWeight: '800' }}>P</TextBlock></View>
+          <PingoMark size={50} />
           <View><TextBlock style={{ fontWeight: '800', letterSpacing: 2.5 }}>PINGO</TextBlock><TextBlock size="eyebrow" color={colors.secondary} style={{ marginTop: 2 }}>NEVER MISS WHAT MATTERS</TextBlock></View>
         </View>
 
@@ -76,7 +77,6 @@ export default function SignInScreen() {
 
 const styles = {
   brandRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 11, marginBottom: 19 },
-  brandMark: { width: 47, height: 47, borderRadius: 17, alignItems: 'center' as const, justifyContent: 'center' as const },
   introCard: { borderRadius: 25, padding: 21, overflow: 'hidden' as const },
   introOrb: { position: 'absolute' as const, width: 180, height: 180, borderRadius: 90, right: -85, top: -102, backgroundColor: '#173653', opacity: 0.82 },
   introIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center' as const, justifyContent: 'center' as const },

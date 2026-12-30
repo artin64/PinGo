@@ -60,6 +60,7 @@ def test_goals_projects_tasks_and_habits_are_persisted_and_owner_scoped(client: 
     )
     assert habit_response.status_code == 201, habit_response.text
     habit = habit_response.json()
+    assert habit["starts_on"] == datetime.now(timezone.utc).date().isoformat()
     checkin = client.post(
         f"/api/v1/life/habits/{habit['id']}/check-ins", headers=headers_a,
         json={"day": datetime.now(timezone.utc).date().isoformat(), "completed": True},

@@ -3,8 +3,15 @@ import type { AgentResult, Capture, Dashboard, Habit, HabitCheckIn, LifeGoal, Li
 import { Platform } from 'react-native';
 import { userFacingError } from './user-facing-error';
 
-const origin = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
-const apiRoot = `${origin}/api/v1`;
+const development = typeof __DEV__ !== 'undefined' && __DEV__;
+const configuredOrigin = (process.env.EXPO_PUBLIC_API_URL || '').trim().replace(/\/$/, '');
+const origin = configuredOrigin || (development ? Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://localhost:8000' : '');
+
+function apiRoot() {
+  if (!origin) throw new Error('PINGO’s API address is not configured. Set EXPO_PUBLIC_API_URL to the deployed HTTPS server and rebuild.');
+  if (!development && !origin.startsWith('https://')) throw new Error('Release builds require PINGO’s API to use HTTPS. Set EXPO_PUBLIC_API_URL to the deployed HTTPS server and rebuild.');
+  return `${origin}/api/v1`;
+}
 
 let refreshInFlight: Promise<boolean> | null = null;
 
@@ -20,7 +27,7 @@ async function refreshSession(): Promise<boolean> {
   const refreshToken = useSession.getState().refreshToken;
   if (!refreshToken) return false;
   refreshInFlight = (async () => {
-    const response = await fetch(`${apiRoot}/auth/refresh`, {
+    const response = await fetch(`${apiRoot()}/auth/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ refresh_token: refreshToken }),
@@ -37,13 +44,14 @@ async function refreshSession(): Promise<boolean> {
 }
 
 async function fetchWithSession(path: string, init: RequestInit = {}): Promise<Response> {
+  const root = apiRoot();
   const perform = () => {
     const headers = new Headers(init.headers);
     const token = useSession.getState().token;
     if (token) headers.set('Authorization', `Bearer ${token}`);
     if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
     headers.set('Accept', 'application/json');
-    return fetch(`${apiRoot}${path}`, { ...init, headers });
+    return fetch(`${root}${path}`, { ...init, headers });
   };
   let response: Response;
   try {

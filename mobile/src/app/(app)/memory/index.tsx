@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 
-import { ActionButton, ErrorMessage, Field, PingoIcon, Screen, SectionHeading, Surface, TextBlock } from '@/components/ui';
+import { ActionButton, ErrorMessage, Field, GradientButton, PingoIcon, Screen, SectionHeading, Surface, TextBlock } from '@/components/ui';
 import { PrivateImage } from '@/components/private-image';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -25,18 +25,18 @@ function MemoryCard({ item }: { item: Capture }) {
   const tone = item.kind === 'note' ? { foreground: colors.gold, background: colors.goldSoft }
     : { foreground: colors.blue, background: colors.blueSoft };
   return (
-    <Pressable style={({ pressed }) => [styles.memoryCard, pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] }]} onPress={() => router.push(`/(app)/memory/${item.id}`)} accessibilityRole="button" accessibilityLabel={`Open ${item.title}`}>
-      <Surface style={{ padding: 0, overflow: 'hidden' }}>
+    <Pressable style={({ pressed }) => [styles.memoryCard, pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] }]} onPress={() => router.push(`/(app)/memory/${item.id}`)} accessibilityRole="button" accessibilityLabel={`Open ${item.title}`}>
+      <Surface style={styles.memoryRow}>
         {item.attachment_url && item.kind === 'screenshot' ? <PrivateImage path={item.attachment_url} token={token} style={styles.preview} resizeMode="cover" />
           : <View style={[styles.preview, { backgroundColor: tone.background }]}>
-            <View style={[styles.previewIcon, { backgroundColor: colors.surface }]}><PingoIcon name={icon} size={23} color={tone.foreground} /></View>
-            <TextBlock size="eyebrow" color={colors.secondary}>{item.kind === 'document' ? 'PRIVATE PDF' : item.kind.toUpperCase()}</TextBlock>
+            <View style={[styles.previewIcon, { backgroundColor: colors.surface }]}><PingoIcon name={icon} size={21} color={tone.foreground} /></View>
           </View>}
         <View style={styles.cardBody}>
-          <TextBlock size="small" style={{ fontWeight: '600' }} numberOfLines={2}>{item.title}</TextBlock>
-          <TextBlock size="small" color={colors.secondary} numberOfLines={2} style={{ minHeight: 40, marginTop: 5 }}>{item.summary || item.extracted_text || item.body || item.source_url || 'Saved to your memory'}</TextBlock>
-          <TextBlock size="eyebrow" color={colors.secondary} style={{ marginTop: 8 }}>{date.toUpperCase()}</TextBlock>
+          <TextBlock size="small" style={{ fontWeight: '600' }} numberOfLines={1}>{item.title}</TextBlock>
+          <TextBlock size="small" color={colors.secondary} numberOfLines={1} style={{ marginTop: 2 }}>{item.summary || item.extracted_text || item.body || item.source_url || 'Saved to your memory'}</TextBlock>
+          <TextBlock size="eyebrow" color={colors.secondary} style={{ marginTop: 5 }}>{date}</TextBlock>
         </View>
+        <PingoIcon name="chevron" size={15} color={colors.secondary} />
       </Surface>
     </Pressable>
   );
@@ -92,11 +92,58 @@ function MemoryContent({ initialSearch }: { initialSearch: string }) {
 
   return (
     <Screen>
-      <View style={styles.headerLine}>
-        <View style={{ flex: 1 }}><TextBlock size="eyebrow" color={colors.blue}>YOUR PERSONAL LIBRARY</TextBlock><TextBlock size="title" style={{ marginTop: 6 }}>Memory</TextBlock></View>
-        <View style={[styles.countBadge, { backgroundColor: colors.blueSoft }]}><TextBlock size="small" color={colors.blue} style={{ fontWeight: '700' }}>{query.data?.captures.length ?? '—'}</TextBlock></View>
+      <View style={styles.memoryHeader}>
+        <Pressable onPress={() => router.push('/(app)')} accessibilityRole="button" accessibilityLabel="Go to Today" style={({ pressed }) => [styles.headerCircle, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.72 }]}>
+          <PingoIcon name="back" size={19} color={colors.text} />
+        </Pressable>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <TextBlock size="heading" style={{ fontWeight: '700' }}>Memory</TextBlock>
+          <TextBlock size="small" color={colors.secondary}>Save what matters</TextBlock>
+        </View>
+        <Pressable onPress={() => router.push('/(app)/settings')} accessibilityRole="button" accessibilityLabel="Open PINGO settings" style={({ pressed }) => [styles.headerCircle, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.72 }]}>
+          <PingoIcon name="settings" size={18} color={colors.secondary} />
+        </Pressable>
       </View>
-      <TextBlock color={colors.secondary} style={{ marginTop: -7, marginBottom: 19 }}>A private place for the details you’ll want again.</TextBlock>
+
+      <View style={[styles.memoryHero, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+        <View pointerEvents="none" style={styles.memoryGlow} />
+        <View style={styles.heroCopy}>
+          <TextBlock size="heading" style={styles.heroTitle}>A good place</TextBlock>
+          <TextBlock size="heading" color={colors.blue} style={styles.heroTitle}>to start</TextBlock>
+          <TextBlock size="small" color={colors.secondary} style={{ marginTop: 8, maxWidth: 190 }}>Save a photo, document, link or note. Add a date when you’re ready.</TextBlock>
+        </View>
+        <Image source={require('../../../../assets/mascot/pingo-buddy-hero-transparent.png')} resizeMode="contain" accessible={false} style={styles.heroBuddy} />
+      </View>
+
+      <View style={[styles.capturePanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <PingoIcon name="cloud" size={29} color={colors.blue} />
+        <TextBlock size="small" style={{ fontWeight: '700', marginTop: 2 }}>Add to your memory</TextBlock>
+        <TextBlock size="small" color={colors.secondary} style={{ marginTop: -5 }}>Choose a photo, document, link or note.</TextBlock>
+        <View style={styles.captureModeRow}>
+          {([
+            { label: 'Photo', type: 'screenshot', icon: 'photo' },
+            { label: 'Document', type: 'document', icon: 'document' },
+            { label: 'Link', type: 'link', icon: 'link' },
+            { label: 'Note', type: 'note', icon: 'note' },
+          ] as const).map((item) => (
+            <Pressable
+              key={item.type}
+              onPress={() => router.push(`/capture?type=${item.type}`)}
+              accessibilityRole="button"
+              accessibilityLabel={`Add a ${item.label.toLowerCase()} to Memory`}
+              style={({ pressed }) => [styles.captureMode, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }, pressed && { opacity: 0.75, transform: [{ scale: 0.98 }] }]}
+            >
+              <PingoIcon name={item.icon} size={19} color={colors.blue} />
+              <TextBlock size="eyebrow" color={colors.text} numberOfLines={1} style={{ letterSpacing: 0 }}>{item.label}</TextBlock>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <GradientButton title="Save to Memory" onPress={() => router.push('/capture')} accessibilityLabel="Open the capture screen to save to Memory" />
+      <View style={{ marginTop: 8, marginBottom: 15 }}><ActionButton title="Create a reminder" variant="secondary" icon="bell" onPress={() => router.push('/capture?type=reminder')} /></View>
+
+      <Field label="Search your PINGO" value={search} onChangeText={setSearch} placeholder="A place, date, amount or detail…" left={<PingoIcon name="search" size={19} color={colors.blue} />} />
 
       <Field label="Search your PINGO" value={search} onChangeText={setSearch} placeholder="A place, date, amount or detail…" left={<PingoIcon name="search" size={19} color={colors.blue} />} />
 
@@ -120,8 +167,11 @@ function MemoryContent({ initialSearch }: { initialSearch: string }) {
       </ScrollView>
 
       <View style={styles.savedHeading}>
+        <TextBlock size="subheading" style={{ fontWeight: '600' }}>Your memories</TextBlock>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <TextBlock size="small" color={colors.secondary}>{queryText ? `${total} result${total === 1 ? '' : 's'} for “${queryText}”` : `${query.data?.captures.length ?? 0} saved item${query.data?.captures.length === 1 ? '' : 's'}`}</TextBlock>
         <Pressable onPress={() => router.push('/capture')} accessibilityRole="button" style={styles.addAction}><PingoIcon name="add" size={16} color={colors.accent} /><TextBlock size="small" color={colors.accent} style={{ fontWeight: '600' }}>Add</TextBlock></Pressable>
+        </View>
       </View>
 
       {query.isLoading ? <Surface><TextBlock size="small" color={colors.secondary}>Finding your saved items…</TextBlock></Surface>
@@ -148,19 +198,28 @@ export default function MemoryScreen() {
 }
 
 const styles = {
-  headerLine: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12 },
-  countBadge: { minWidth: 40, height: 40, borderRadius: 15, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 9 },
+  memoryHeader: { minHeight: 56, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 11, marginBottom: 12 },
+  headerCircle: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center' as const, justifyContent: 'center' as const },
+  memoryHero: { minHeight: 158, borderRadius: 22, borderWidth: 1, padding: 15, justifyContent: 'center' as const, overflow: 'hidden' as const, marginBottom: 9 },
+  memoryGlow: { position: 'absolute' as const, right: -20, top: -35, width: 190, height: 190, borderRadius: 95, backgroundColor: '#0C5B9E', opacity: 0.3 },
+  heroCopy: { maxWidth: '62%' as const, zIndex: 1 },
+  heroTitle: { fontSize: 24, lineHeight: 27, fontWeight: '700' as const, letterSpacing: -0.6 },
+  heroBuddy: { position: 'absolute' as const, right: -9, bottom: -11, width: 166, height: 166 },
+  capturePanel: { minHeight: 132, borderRadius: 22, borderWidth: 1, borderStyle: 'dashed' as const, padding: 11, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 5, marginBottom: 9 },
+  captureModeRow: { width: '100%' as const, flexDirection: 'row' as const, gap: 7, marginTop: 5 },
+  captureMode: { flex: 1, minWidth: 0, minHeight: 52, borderRadius: 14, borderWidth: 1, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 3, paddingHorizontal: 2 },
   filters: { gap: 8, paddingVertical: 16 },
   modeRow: { flexDirection: 'row' as const, gap: 8, marginTop: 10, marginBottom: 4 },
   modeChip: { minHeight: 38, borderRadius: 19, borderWidth: 1, paddingHorizontal: 13, alignItems: 'center' as const, justifyContent: 'center' as const },
   filterChip: { minHeight: 44, borderRadius: 22, borderWidth: 1, paddingHorizontal: 15, alignItems: 'center' as const, justifyContent: 'center' as const },
-  savedHeading: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, marginBottom: 12 },
+  savedHeading: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, gap: 5, marginTop: 18, marginBottom: 12 },
   addAction: { minHeight: 44, paddingHorizontal: 6, flexDirection: 'row' as const, gap: 4, alignItems: 'center' as const },
-  grid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'space-between' as const, rowGap: 10 },
-  memoryCard: { width: '48%' as const, marginBottom: 1 },
-  preview: { width: '100%' as const, height: 150, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8 },
-  previewIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center' as const, justifyContent: 'center' as const },
-  cardBody: { padding: 12 },
+  grid: { flexDirection: 'column' as const, gap: 8 },
+  memoryCard: { width: '100%' as const },
+  memoryRow: { minHeight: 78, padding: 8, borderRadius: 17, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 11 },
+  preview: { width: 100, height: 62, borderRadius: 12, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8 },
+  previewIcon: { width: 37, height: 37, borderRadius: 13, alignItems: 'center' as const, justifyContent: 'center' as const },
+  cardBody: { flex: 1, minWidth: 0, paddingVertical: 4 },
   resultRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12 },
   resultIcon: { width: 43, height: 43, borderRadius: 14, alignItems: 'center' as const, justifyContent: 'center' as const },
   emptyState: { alignItems: 'center' as const, gap: 13, paddingVertical: 27, marginTop: 7 },

@@ -1,5 +1,9 @@
 # PINGO API
 
+The complete API reference is maintained in the root [README.md — API reference](../README.md#api-reference). It includes the current OpenAPI-derived route inventory, request fields, authentication, response examples, status/error behavior, backend setup, environment variables, migrations, and mobile client configuration.
+
+The running FastAPI application is the source of truth: `GET /openapi.json` publishes OpenAPI 3.1 and `/docs` provides interactive Swagger UI. This file remains the concise product and data-boundary overview below.
+
 The API root is `/api/v1`. FastAPI publishes the generated contract at `/openapi.json` and interactive documentation at `/docs` while the server is running.
 
 All routes except health, registration and login require `Authorization: Bearer <access_token>`. The owner is derived from the token; callers cannot submit an owner ID. Non-owned IDs return `404`.

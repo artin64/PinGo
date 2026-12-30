@@ -19,4 +19,5 @@ backend/.ruff_cache/
 PINGO-*.zip
 
 
-verification/npm-cache-audit-2026-12-22/
+# Android release APK - publish separately
+releases/android/PINGO-1.0.0-android-internal.apk

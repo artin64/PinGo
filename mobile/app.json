@@ -2,14 +2,23 @@
   "expo": {
     "name": "PINGO",
     "slug": "pingo",
+    "owner": "artin1",
     "version": "1.0.0",
     "orientation": "portrait",
+    "backgroundColor": "#070A13",
     "icon": "./assets/images/icon.png",
     "scheme": "pingo",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.pingo.mobile",
+      "buildNumber": "1"
+    },
     "android": {
+      "package": "com.pingo.mobile",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#17191A",
+        "backgroundColor": "#070A13",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -34,7 +43,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/android-icon-monochrome.png",
-          "color": "#22C993",
+          "color": "#32DDF5",
           "defaultChannel": "pingo-reminders-v2",
           "enableRemoteNotifications": true
         }
@@ -42,7 +51,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#17191A",
+          "backgroundColor": "#070A13",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 144
         }
@@ -55,6 +64,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "dde0d9a0-c95a-43a5-8f46-b1e87e29f96c"
+      }
     }
   }
 }

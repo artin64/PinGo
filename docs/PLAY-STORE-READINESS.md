@@ -1,63 +1,67 @@
-# Android Play Store preparation
+# Android release readiness
 
-## Build profile added
+**Updated:** 29 December 2026  
+**Internal APK:** EAS build `00aa7351-7a76-4bf2-9dc7-6be361c8a020` — succeeded  
+**Play Store AAB:** not built or submitted in this delivery.
 
-`mobile/eas.json` now has a small internal Android APK profile for preview and an Android App Bundle profile for production. Submission is set to the internal testing track. This does not create an Expo project, sign a build or submit an app.
+## Delivered Android APK
 
-## Required setup before a real store build
+The supplied EAS build is an installable Android internal-distribution APK. The artifact is checked into the release folder at [releases/android/PINGO-1.0.0-android-internal.apk](../releases/android/PINGO-1.0.0-android-internal.apk).
 
-The supplied project has no stable `expo.android.package`, EAS project ID, production API URL, Google Play service account key or Android signing credentials. These are intentionally not guessed: the Android package name becomes the Play Store app identity and must match any existing PINGO listing. Add it to `mobile/app.json`, initialize/link the correct EAS project, configure credentials and point `EXPO_PUBLIC_API_URL` at the deployed production API before building.
+| Item | Verified value |
+| --- | --- |
+| EAS project | `@artin1/pingo` |
+| EAS build | [`00aa7351-7a76-4bf2-9dc7-6be361c8a020`](https://expo.dev/accounts/artin1/projects/pingo/builds/00aa7351-7a76-4bf2-9dc7-6be361c8a020) |
+| EAS build status | `Succeeded` / `FINISHED` |
+| Distribution | Android internal APK |
+| Package | `com.pingo.mobile` |
+| Version | `1.0.0`, Android `versionCode` `1` |
+| File size | 108,228,815 bytes |
+| SHA-256 | `6745ce85eba86c6f95bbd02d5532231ca8e868801a0e6912b42cd868d0bcb03b` |
+| APK container | ZIP integrity check passed |
+| Signing verification | APK signature block is present; `apksigner`/Android SDK verification was unavailable in this workspace |
+| Physical device | Not installed or exercised during this audit |
 
-The existing deployment guide also calls out production database roles/TLS, private attachment storage, email verification and password reset, push credentials, privacy and support operations, localization, and real Android/iOS verification. These release gates remain open; a source ZIP or JavaScript bundle is not a signed Play Store release.
+The app configuration now identifies EAS owner `artin1` and project ID `dde0d9a0-c95a-43a5-8f46-b1e87e29f96c`, matching the successful build's embedded app config. The `preview` and `production-apk` profiles produce internal APKs. The `production` profile produces an Android App Bundle for a Play track.
+
+## Artifact permissions observed
+
+The downloaded manifest contains Internet and network state, camera, notifications, vibration, biometric/fingerprint, boot completed, Expo/launcher badge permissions, and `SYSTEM_ALERT_WINDOW`. Read/write external-storage compatibility permissions are capped at Android API 32. Expo plugin/library manifest merging contributes permissions; the list above is from the APK itself. Before a public Play submission, review each merged permission against the final installed behavior and Play declarations. Microphone, contacts, calendar and location permissions were not present in the inspected APK.
+
+## Remaining Play release checklist
+
+### Build identity and signing
+
+- [x] Expo owner and EAS project ID match the provided successful EAS build.
+- [x] Inspect actual APK package, version name and Android version code.
+- [x] Preserve the actual APK and publish a checksum beside the delivery archive.
+- [ ] Confirm `com.pingo.mobile` is the final intended package for the target Play listing.
+- [ ] Verify the signing certificate with Android SDK `apksigner` and compare its fingerprint with the intended EAS/Play signing setup.
+- [ ] Produce a new `production` AAB from the final source revision and verify its package, version code and signing in Play Console internal testing.
+- [ ] Increment Android `versionCode` for subsequent releases.
+
+### API and backend
+
+- [ ] Set `EXPO_PUBLIC_API_URL` in the EAS production environment to the deployed API's HTTPS origin and build a new artifact from that configuration.
+- [ ] Sign in on a physical device and verify register/login, refresh, Memory save/read, reminders, account-scoped search, upload/download and account deletion against the intended backend.
+- [ ] Apply and verify PostgreSQL migrations using the target migration role; test API/worker role isolation and forced RLS against PostgreSQL.
+- [ ] Configure private durable attachment storage, backups/restore, monitoring and production rate limiting for the chosen deployment.
+- [ ] Configure EAS/FCM/APNs credentials and verify remote push delivery, receipt/retry behavior, permission denial and local notification fallback on devices.
+
+### Android and store review
+
+- [ ] Install the APK on supported physical Android versions and test small screens, large text, TalkBack, keyboard/focus, permissions, camera, document picker, offline/API errors and notification taps.
+- [ ] Review the actual merged permissions and Android target SDK from the new artifact.
+- [ ] Complete Play listing assets, app access instructions, content rating, target audience, privacy policy, Data safety, account deletion and external AI processor declarations.
+- [ ] Resolve Play Console internal-test and pre-launch report findings before any wider release track.
 
 ## Build commands
 
-From `mobile/`, after project identity and credentials are configured:
+From `mobile/`, with the intended EAS account/project linked and production API environment configured:
 
-```bash
-npx eas-cli build --platform android --profile preview
-npx eas-cli build --platform android --profile production
+```powershell
+npx eas-cli@latest build --platform android --profile production-apk
+npx eas-cli@latest build --platform android --profile production
 ```
 
-The production profile produces an `.aab`, the format recommended for Google Play. Submit only after confirming the package name and completing Google Play Console setup.
-
-## Release gate checklist — audited 2026-12-22
-
-**Current status: BLOCKED. Do not submit this project to a public Play track yet.** The preview/production profiles exist, but an EAS profile alone does not establish the app identity, API, signing or store declarations.
-
-### App identity and build
-
-- [ ] Confirm whether PINGO already has a Play listing; select the permanent Android application ID to match it.
-- [ ] Set `expo.android.package` and `expo.ios.bundleIdentifier` in `mobile/app.json`.
-- [ ] Link the correct Expo account/project and add its stable project ID to app config.
-- [x] Preview APK and production AAB profiles are present in `mobile/eas.json`.
-- [ ] Configure managed or local Android signing, confirm upload-key ownership, and keep credentials out of source control.
-- [ ] Build a signed AAB and verify the package ID, version code, merged permissions and target API in the artifact/Play Console.
-- [ ] Triage the 15 high and 2 moderate `npm audit --omit=dev` findings with SDK 58-compatible fixes; do not use npm's suggested SDK-breaking downgrade.
-- [x] Expo SDK 58 documents target API 36, matching Google Play's current API 36 requirement for new app submissions and updates from 2026-08-31. Confirm the built artifact itself before submission. [Google Play policy](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en) · [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/).
-
-### API and data safety
-
-- [ ] Deploy the API at a stable HTTPS production URL and set `EXPO_PUBLIC_API_URL` in the release build environment. The code falls back to `localhost:8000` if this is missing.
-- [ ] Configure exact production CORS origins, unique production secrets, TLS PostgreSQL URLs, `pingo_api` and `pingo_worker` non-bypass roles, tenant RLS and a controlled migration job.
-- [ ] Run auth, owner-isolation, migration and worker checks against the target PostgreSQL roles; test backup and restore.
-- [ ] Move attachments to private durable storage before multi-replica deployment and verify retention and deletion behavior.
-- [ ] Configure Expo push, FCM and APNs credentials, then verify device registration, token removal, notification delivery, receipt handling and local fallback.
-
-### Permissions, policy and quality
-
-- [x] Source config requests camera/photo selection and notifications; microphone access is disabled. Document picker uses system selection.
-- [ ] Inspect the generated Android manifest and iOS privacy strings after native prebuild/build; remove any permission that is not required by shipped features.
-- [ ] Publish the privacy policy and support contact; complete Play Data safety, data retention, AI processor and account deletion declarations.
-- [ ] Complete store listing title, screenshots, feature graphic, content rating, target audience and app access instructions.
-- [ ] Test fresh install, sign-in, account switching, account deletion, offline/API errors, camera and document picker on supported Android versions.
-- [ ] Test font scaling, contrast, TalkBack, keyboard navigation, notification permission/launch behavior and low-end/small-screen layouts on real devices.
-- [ ] Validate a production AAB in Play Console internal testing and resolve every policy or pre-launch report finding before moving tracks.
-
-### Verified in this workspace
-
-- [x] 22 backend API/migration tests passed; TypeScript, Expo lint, Python compileall and Expo Doctor (20/20) passed.
-- [x] Expo's SDK 58 dependency check passes after updating nine dependencies with `expo install --fix`.
-- [x] `expo export --platform all` produced Android, iOS and web JS bundles. This is not a signed native build.
-- [ ] npm audit advisories, PostgreSQL/RLS, native builds, signing, push credentials, device accessibility and Play Console checks remain unverified.
-- [ ] Do not publish or deploy until all required boxes above are checked and the release artifact has been reviewed.
+The first command makes another installable internal APK. The second produces the Play Store AAB. Neither command submits or publishes the application.

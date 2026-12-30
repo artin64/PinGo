@@ -1,5 +1,7 @@
 # Audit i përmbushjes së udhëzimeve të PINGO-s
 
+**Përditësim 29 dhjetor 2026:** Ky dokument historik i vlerëson kërkesat master/premium/GitHub nga tri prompt-e të mëparshme. Për kërkesat e profesorit shiko [matricën e posaçme](PROFESSOR-REQUIREMENTS-AUDIT.md). Për APK-në e brendshme të dhënë nga përdoruesi, kontrollin e manifestit, SHA-256 dhe dallimin nga AAB, burimi aktual është [PLAY-STORE-READINESS.md](PLAY-STORE-READINESS.md). Pohimet e mëposhtme për APK-në dhe identifikuesit përshkruajnë gjendjen e atëhershme, para se APK-ja e suksesshme të dorëzohej.
+
 Ky audit krahason projektin që dorëzohet me tri udhëzimet e përdoruesit: master development, premium UI/UX dhe GitHub ecosystem/Buddy 3D. Është verifikuar kodi e dokumentacioni në arkivin PINGO; gjendja e çdo veçorie më poshtë është ajo që mund të provohet nga ky projekt.
 
 ## Përfundimi
@@ -91,3 +93,11 @@ U zgjerua Buddy procedural dhe lidhja e gjendjeve me ekranet; u shtua referenca 
 3. Verifikimi i backend-it në mjedisin e synuar, testet mobile/native dhe inspektimi i Android/iOS real.
 4. Përfundimi i auditit të sigurisë, licencave transitore, privacy/store declarations, backup/restore dhe operimeve të support-it.
 5. Për Buddy-in e kërkuar si asset profesional: Blender source, GLB, materialet/rig/animacione dhe matjet e performancës.
+
+## Përditësim final release/UI — 29 dhjetor 2026
+
+- UI-ja kryesore dhe identiteti PINGO u afruan me referencën e telefonit: paletë navy/cian, logo e përditësuar në ikonat kryesore, hero i Buddy-t, veprime gradient dhe Today/Memory të riorganizuara. Nuk u shtuan shifra ose kujtime demo.
+- Android/iOS app IDs dhe versionet tani janë të vendosura si vlera provizore. APK profile është konfiguruar, por build real EAS u bllokua para se të hapej build-i sepse nuk ka llogari Expo të kyçur. Asnjë APK nuk u prodhua.
+- Release kërkon HTTPS API të vendosur. Klienti tani dështon në mënyrë të qartë nëse production URL mungon; local fallback përdoret vetëm në development.
+- Bundle export Android/iOS/web kaloi; TypeScript, lint dhe Expo Doctor 20/20 kaluan pas ndryshimeve. Android SDK/ADB, EAS credentials dhe Play listing nuk ishin të disponueshme për native install/manifest verification.
+- Gjendja, komandat dhe checklist-i aktual janë në [PLAY-STORE-READINESS.md](PLAY-STORE-READINESS.md); gjetjet e plota dhe evidenca janë te [COMPREHENSIVE-AUDIT-2026-12-22.md](COMPREHENSIVE-AUDIT-2026-12-22.md).

@@ -27,7 +27,10 @@ export default function CaptureScreen() {
   const colors = usePingoTheme();
   const params = useLocalSearchParams<{ type?: string; trip_id?: string }>();
   const client = useQueryClient();
-  const [mode, setMode] = useState<Mode>(params.type === 'payment' || params.type === 'deadline' || params.type === 'trip' ? 'reminder' : 'note');
+  const initialMode: Mode = params.type === 'screenshot' || params.type === 'document' || params.type === 'link' || params.type === 'note'
+    ? params.type
+    : params.type === 'reminder' || params.type === 'payment' || params.type === 'deadline' || params.type === 'trip' ? 'reminder' : 'note';
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [image, setImage] = useState<PickedImage | null>(null);
   const [document, setDocument] = useState<PickedDocument | null>(null);
   const [title, setTitle] = useState('');

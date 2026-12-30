@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { ActionButton, Badge, ErrorMessage, Field, PingoIcon, Screen, SectionHeading, Surface, TextBlock } from '@/components/ui';
+import { ActionButton, Badge, ErrorMessage, Field, GradientButton, PingoIcon, Screen, SectionHeading, Surface, TextBlock } from '@/components/ui';
 import { DailyBrief } from '@/components/daily-brief';
 import { resolveBuddyState } from '@/features/buddy/buddy.config';
 import { api } from '@/lib/api';
@@ -65,15 +65,15 @@ function ReminderRow({ reminder, onComplete, busy }: { reminder: Reminder; onCom
   );
 }
 
-function QuickLink({ icon, title, subtitle, onPress }: { icon: 'memory' | 'money' | 'life' | 'flight'; title: string; subtitle: string; onPress: () => void }) {
+function QuickLink({ icon, title, subtitle, onPress }: { icon: 'photo' | 'reminder' | 'note' | 'flight'; title: string; subtitle: string; onPress: () => void }) {
   const colors = usePingoTheme();
-  const tone = icon === 'money' ? { foreground: colors.gold, background: colors.goldSoft }
-    : icon === 'life' ? { foreground: colors.accent, background: colors.accentSoft }
+  const tone = icon === 'reminder' ? { foreground: colors.accent, background: colors.accentSoft }
+    : icon === 'note' ? { foreground: colors.blue, background: colors.blueSoft }
       : { foreground: colors.blue, background: colors.blueSoft };
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.quickLink, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.82, transform: [{ scale: 0.98 }] }]}>
       <View style={[styles.quickIcon, { backgroundColor: tone.background }]}><PingoIcon name={icon} size={19} color={tone.foreground} /></View>
-      <View style={{ flex: 1 }}><TextBlock size="small" style={{ fontWeight: '600' }}>{title}</TextBlock><TextBlock size="eyebrow" color={colors.secondary} style={{ marginTop: 3 }}>{subtitle}</TextBlock></View>
+      <View style={{ flex: 1, minWidth: 0 }}><TextBlock size="small" numberOfLines={1} style={{ fontWeight: '600' }}>{title}</TextBlock><TextBlock size="eyebrow" numberOfLines={1} color={colors.secondary} style={{ marginTop: 2 }}>{subtitle}</TextBlock></View>
       <PingoIcon name="chevron" size={15} color={colors.secondary} />
     </Pressable>
   );
@@ -142,14 +142,16 @@ export default function TodayScreen() {
         buddyState={buddyState}
         loading={query.isLoading}
         error={query.isError}
-        onCapture={() => router.push('/capture')}
-        onAsk={() => router.push('/(app)/agent')}
         onSettings={() => router.push('/(app)/settings')}
       />
 
-      <View style={{ marginTop: 20 }}>
+      <View style={{ marginTop: 15 }}>
+        <GradientButton title="Ask PINGO" accessibilityLabel="Ask PINGO about saved information" onPress={() => router.push('/(app)/agent')} />
+        <TextBlock size="eyebrow" color={colors.secondary} style={{ textAlign: 'center', marginTop: 6, letterSpacing: 0.2 }}>Your AI assistant, always here.</TextBlock>
+      </View>
+
+      <View style={{ marginTop: 11 }}>
         <Field
-          label="FIND IT IN MEMORY"
           value={homeSearch}
           onChangeText={setHomeSearch}
           onSubmitEditing={openMemorySearch}
@@ -163,23 +165,27 @@ export default function TodayScreen() {
       {actionError ? <ErrorMessage message={actionError} /> : null}
       {query.isError ? <View style={{ marginTop: 12 }}><ActionButton title="Try again" icon="arrow" variant="secondary" onPress={() => query.refetch()} /></View> : null}
 
+      <SectionHeading title="A good place to start" style={{ marginTop: 18 }} />
+      <View style={{ gap: 8, marginBottom: 11 }}>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <QuickLink icon="photo" title="Save a memory" subtitle="Keep important details" onPress={() => router.push('/capture?type=screenshot')} />
+          <QuickLink icon="reminder" title="Create a reminder" subtitle="Never forget again" onPress={() => router.push('/capture?type=reminder')} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <QuickLink icon="note" title="Add a note" subtitle="Save a useful detail" onPress={() => router.push('/capture?type=note')} />
+          <QuickLink icon="flight" title="Plan a trip" subtitle="Keep travel together" onPress={() => router.push('/(app)/trips')} />
+        </View>
+      </View>
+
       <SectionHeading
-        title={isOverviewEmpty ? 'A good place to start' : 'Needs attention'}
-        style={{ marginTop: 25 }}
-        action={!isOverviewEmpty ? <Pressable onPress={() => router.push('/(app)/life')} accessibilityRole="button" style={styles.sectionAction}><TextBlock size="small" color={colors.accent}>See all</TextBlock></Pressable> : undefined}
+        title="Needs attention"
+        style={{ marginTop: 11 }}
+        action={<Pressable onPress={() => router.push('/(app)/life')} accessibilityRole="button" style={styles.sectionAction}><TextBlock size="small" color={colors.accent}>See all</TextBlock></Pressable>}
       />
       {query.isLoading ? <Surface><TextBlock size="small" color={colors.secondary}>Loading your reminders…</TextBlock></Surface>
         : attention.length ? <View style={{ gap: 10, marginBottom: 19 }}>
           {attention.slice(0, 4).map((item) => <ReminderRow key={item.id} reminder={item} onComplete={(reminder) => complete.mutate({ id: reminder.id, due_at: reminder.due_at })} busy={complete.isPending && complete.variables?.id === item.id} />)}
-        </View> : isOverviewEmpty ? <Surface tone="raised" style={styles.overviewEmpty}>
-          <View style={[styles.overviewEmptyIcon, { backgroundColor: colors.blueSoft }]}><PingoIcon name="sparkles" size={21} color={colors.blue} /></View>
-          <TextBlock size="subheading" style={{ fontWeight: '600', textAlign: 'center' }}>Keep one important thing close</TextBlock>
-          <TextBlock size="small" color={colors.secondary} style={{ textAlign: 'center' }}>Save a photo, document, link or note. Add a date whenever you’re ready.</TextBlock>
-          <View style={{ width: '100%', gap: 9 }}>
-            <ActionButton title="Save a memory" icon="add" onPress={() => router.push('/capture')} />
-            <ActionButton title="Create a reminder" variant="secondary" onPress={() => router.push('/capture?type=deadline')} />
-          </View>
-        </Surface> : !query.isError ? <Surface tone="raised" style={styles.calmEmpty}>
+        </View> : !query.isError ? <Surface tone="raised" style={styles.calmEmpty}>
           <View style={[styles.emptyIcon, { backgroundColor: colors.accentSoft }]}><PingoIcon name="check" size={20} color={colors.accent} /></View>
           <View style={{ flex: 1 }}><TextBlock style={{ fontWeight: '600' }}>Nothing urgent right now</TextBlock><TextBlock size="small" color={colors.secondary} style={{ marginTop: 3 }}>We’ll keep your upcoming payments and dates close.</TextBlock></View>
         </Surface> : null}
@@ -242,15 +248,6 @@ export default function TodayScreen() {
         </Pressable>)}
       </View> : !isOverviewEmpty && !query.isLoading && !query.isError ? <Surface tone="raised" style={{ marginBottom: 21 }}><TextBlock size="small" color={colors.secondary}>Save a note, screenshot, or document and it will be easy to find here.</TextBlock></Surface> : null}
 
-      <SectionHeading title="Your PINGO spaces" />
-      <View style={{ flexDirection: 'row', gap: 9, marginBottom: 10 }}>
-        <QuickLink icon="memory" title="Memory" subtitle="Saved details" onPress={() => router.push('/(app)/memory')} />
-        <QuickLink icon="money" title="Money" subtitle="Bill reminders" onPress={() => router.push('/(app)/money')} />
-      </View>
-      <View style={{ flexDirection: 'row', gap: 9 }}>
-        <QuickLink icon="life" title="Life" subtitle="Dates & tasks" onPress={() => router.push('/(app)/life')} />
-        <QuickLink icon="flight" title="Travel" subtitle="Trips & bookings" onPress={() => router.push('/(app)/trips')} />
-      </View>
     </Screen>
   );
 }
@@ -263,8 +260,6 @@ const styles = {
   emptyCircle: { width: 17, height: 17, borderWidth: 1.5, borderRadius: 9 },
   checkCircle: { width: 22, height: 22, borderRadius: 11, alignItems: 'center' as const, justifyContent: 'center' as const },
   calmEmpty: { flexDirection: 'row' as const, gap: 12, alignItems: 'center' as const, marginBottom: 20 },
-  overviewEmpty: { alignItems: 'center' as const, gap: 12, paddingVertical: 22, marginBottom: 20 },
-  overviewEmptyIcon: { width: 48, height: 48, borderRadius: 17, alignItems: 'center' as const, justifyContent: 'center' as const },
   emptyIcon: { width: 42, height: 42, borderRadius: 15, alignItems: 'center' as const, justifyContent: 'center' as const },
   tripIcon: { width: 45, height: 45, borderRadius: 16, justifyContent: 'center' as const, alignItems: 'center' as const },
   recentIcon: { width: 38, height: 38, borderRadius: 13, justifyContent: 'center' as const, alignItems: 'center' as const },

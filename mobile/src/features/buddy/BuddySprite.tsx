@@ -84,7 +84,7 @@ export function BuddySprite({ state, size, animate = true, reducedMotion: reduce
     <View
       accessibilityLabel={`PINGO Buddy, ${state.toLowerCase().replaceAll('_', ' ')}`}
       accessibilityRole="image"
-      style={{ width: size, height: size, borderRadius: size * 0.26, backgroundColor: '#FFFFFF', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: size, height: size, borderRadius: size * 0.26, backgroundColor: 'transparent', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
     >
       <Animated.View style={{
         width: size,
@@ -102,7 +102,7 @@ export function BuddySprite({ state, size, animate = true, reducedMotion: reduce
         <View style={{ width: size, height: cellHeight, overflow: 'hidden' }}>
           <Image
             accessible={false}
-            source={require('../../../assets/mascot/reference/pingo-buddy-states.png')}
+            source={require('../../../assets/mascot/pingo-buddy-states-transparent.png')}
             resizeMode="stretch"
             style={{
               position: 'absolute',

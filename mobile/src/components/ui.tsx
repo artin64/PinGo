@@ -1,4 +1,5 @@
 import { SymbolView } from 'expo-symbols';
+import { LinearGradient } from 'expo-linear-gradient';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Platform, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ const symbols = {
   search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
   bell: { ios: 'bell', android: 'notifications', web: 'notifications' },
   sparkles: { ios: 'sparkle', android: 'auto_awesome', web: 'auto_awesome' },
+  cloud: { ios: 'icloud.and.arrow.up', android: 'cloud_upload', web: 'cloud_upload' },
   check: { ios: 'checkmark', android: 'check', web: 'check' },
   clock: { ios: 'clock', android: 'schedule', web: 'schedule' },
   document: { ios: 'doc.text', android: 'description', web: 'description' },
@@ -128,15 +130,41 @@ export function ActionButton({ title, onPress, variant = 'primary', disabled, bu
   );
 }
 
+export function GradientButton({ title, onPress, accessibilityLabel }: {
+  title: string;
+  onPress: () => void;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || title}
+      onPress={onPress}
+      style={({ pressed }) => [styles.gradientButtonShadow, pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] }]}
+    >
+      <LinearGradient
+        colors={['#20E8F6', '#117BFF', '#782EFF']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.gradientButton}
+      >
+        <PingoIcon name="sparkles" size={19} color="#071323" />
+        <Text style={styles.gradientButtonTitle}>{title}</Text>
+        <View style={styles.gradientButtonArrow}><PingoIcon name="arrow" size={17} color="#EAFBFF" /></View>
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
 export function Field({ label, value, onChangeText, placeholder, multiline, keyboardType, autoCapitalize = 'sentences', secureTextEntry, right, left, onSubmitEditing }: {
-  label: string; value: string; onChangeText: (value: string) => void; placeholder?: string;
+  label?: string; value: string; onChangeText: (value: string) => void; placeholder?: string;
   multiline?: boolean; keyboardType?: 'default' | 'email-address' | 'decimal-pad' | 'url';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters'; secureTextEntry?: boolean; right?: ReactNode; left?: ReactNode; onSubmitEditing?: () => void;
 }) {
   const colors = usePingoTheme();
   return (
     <View style={styles.fieldWrap}>
-      <TextBlock size="small" color={colors.secondary} style={styles.fieldLabel}>{label}</TextBlock>
+      {label ? <TextBlock size="small" color={colors.secondary} style={styles.fieldLabel}>{label}</TextBlock> : null}
       <View style={[styles.field, { backgroundColor: colors.surface, borderColor: colors.border, minHeight: multiline ? 112 : 54, alignItems: multiline ? 'flex-start' : 'center' }]}>
         {left ? <View style={{ paddingRight: 10 }}>{left}</View> : null}
         <TextInput
@@ -153,7 +181,7 @@ export function Field({ label, value, onChangeText, placeholder, multiline, keyb
           onSubmitEditing={onSubmitEditing}
           textAlignVertical={multiline ? 'top' : 'center'}
           style={[styles.input, { color: colors.text, minHeight: multiline ? 94 : 52 }]}
-          accessibilityLabel={label}
+          accessibilityLabel={label || placeholder || 'Text field'}
         />
         {right}
       </View>
@@ -198,6 +226,10 @@ const styles = StyleSheet.create({
   noScroll: { flex: 1 },
   surface: { borderWidth: 1, borderRadius: 22, padding: 17, shadowColor: '#0B1728', shadowOpacity: 0.05, shadowRadius: 17, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   lightShadow: { shadowOpacity: 0.06, shadowRadius: 18, elevation: 2 },
+  gradientButtonShadow: { borderRadius: 28, shadowColor: '#168CFF', shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 8 },
+  gradientButton: { minHeight: 54, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(168,242,255,0.8)', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  gradientButtonTitle: { color: '#071323', fontSize: 15, fontWeight: '800', letterSpacing: 0.2 },
+  gradientButtonArrow: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#101A34', alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 52, borderRadius: 16, borderWidth: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 12 },
   buttonContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   fieldWrap: { gap: 0 },

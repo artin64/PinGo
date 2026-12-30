@@ -607,7 +607,7 @@ class HabitCreate(BaseModel):
     description: str = Field(default="", max_length=3000)
     frequency: Literal["daily", "weekly"] = "daily"
     target_per_week: int = Field(default=7, ge=1, le=7)
-    starts_on: date = Field(default_factory=date.today)
+    starts_on: date | None = None
     reminder_time: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
     timezone: str = Field(default="UTC", min_length=1, max_length=64)
 

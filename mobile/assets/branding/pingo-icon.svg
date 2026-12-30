@@ -1,5 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" fill="#17191a"/>
-  <path d="M340 720V300h160c75 0 130 40 130 100s-55 100-130 100H340" fill="none" stroke="#d5bd8b" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="700" cy="290" r="30" fill="#d5bd8b"/>
+  <defs>
+    <linearGradient id="pingo-blue" x1="0" y1="0" x2="0.92" y2="0.86" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#71f7ff"/>
+      <stop offset="0.38" stop-color="#11b9ff"/>
+      <stop offset="0.72" stop-color="#1475ff"/>
+      <stop offset="1" stop-color="#8c52ff"/>
+    </linearGradient>
+    <filter id="soft-glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="21" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.02 0 0 0 0 0.62 0 0 0 0 1 0 0 0 0.72 0" result="glow"/>
+      <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <path fill="#071425" opacity=".92" transform="translate(0 20)" d="M180 874 353 222q20-76 91-76h365q127 0 91 116l-30 91q-28 78-117 78H567l-78 289q-31 116-121 116H238q-76 0-58-62Z"/>
+  <path fill="url(#pingo-blue)" stroke="#8ef6ff" stroke-opacity=".78" stroke-width="11" stroke-linejoin="round" filter="url(#soft-glow)" fill-rule="evenodd" d="M180 874 353 222q20-76 91-76h365q127 0 91 116l-30 91q-28 78-117 78H567l-78 289q-31 116-121 116H238q-76 0-58-62Zm351-617-48 177h236q35 0 46-34l13-42q15-48-39-48H531Z"/>
 </svg>

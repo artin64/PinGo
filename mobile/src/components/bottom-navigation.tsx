@@ -1,4 +1,5 @@
 import { router, usePathname } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -40,7 +41,7 @@ export function BottomNavigation() {
             style={({ pressed }) => [styles.item, pressed && { opacity: 0.72 }]}
           >
             {add ? (
-              <View style={[styles.addCircle, { backgroundColor: colors.accentSolid, borderColor: colors.surface }]}><PingoIcon name="add" size={26} color={colors.onAccent} /></View>
+              <LinearGradient colors={['#20E8F6', '#117BFF', '#782EFF']} start={{ x: 0, y: 0.35 }} end={{ x: 1, y: 0.9 }} style={[styles.addCircle, { borderColor: colors.background }]}><PingoIcon name="add" size={27} color="#071323" /></LinearGradient>
             ) : (
               <View style={styles.navIcon}>
                 {active ? <View style={[styles.activeIndicator, { backgroundColor: colors.accent }]} /> : null}
@@ -56,9 +57,9 @@ export function BottomNavigation() {
 }
 
 const styles = StyleSheet.create({
-  bar: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 7 },
+  bar: { minHeight: 72, marginHorizontal: 11, marginBottom: 7, borderRadius: 32, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 7, shadowColor: '#000A20', shadowOpacity: 0.42, shadowRadius: 18, shadowOffset: { width: 0, height: -4 }, elevation: 10 },
   item: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 3 },
   navIcon: { height: 27, minWidth: 30, alignItems: 'center', justifyContent: 'flex-end' },
   activeIndicator: { position: 'absolute', top: 0, width: 17, height: 3, borderRadius: 2 },
-  addCircle: { width: 47, height: 47, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginTop: -14, borderWidth: 4 },
+  addCircle: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', marginTop: -17, borderWidth: 3 },
 });

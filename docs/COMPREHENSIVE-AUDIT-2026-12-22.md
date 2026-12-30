@@ -95,3 +95,48 @@ The API routes and many service operations are concentrated in `backend/app/main
 ## Next work
 
 Use [PLAY-STORE-READINESS.md](PLAY-STORE-READINESS.md) as the release gate. Triage and resolve the npm audit advisories with compatible SDK 58 fixes; confirm app identity and production API; link EAS; configure signing and notification credentials; validate production PostgreSQL/RLS; build an internal AAB; and test its manifest and full flows on real Android devices. Keep release submission separate until store declarations and privacy/support requirements are complete.
+
+## Follow-up: final release engineering and reference UI — 2026-12-29
+
+The original review above records the 2026-12-22 state. This follow-up supersedes its statements about package identifiers, API fallback behavior, release profiles, dependency counts, and whether a build was attempted.
+
+### Changes completed
+
+- Added the PINGO cyan/blue/violet P mark to the app icon, Android adaptive icons, splash icon, notification icon, favicon and in-app brand mark. Source vector artwork is in `mobile/assets/branding/pingo-mark.svg`; generated raster assets are in `mobile/assets/images/`.
+- Updated the dark theme toward the supplied visual reference and revised Today, Memory, greeting/summary and bottom navigation layouts. Added the dark hero art treatment and gradient primary action. Quick actions route into existing capture/reminder flows.
+- Summary counts, memories and reminders remain sourced from the authenticated API. No sample money, memories, reminders, tasks or trips were added. The visual reference's “Completed Today” metric is omitted because the dashboard API does not supply that fact.
+- Added SDK-compatible `expo-linear-gradient` and refreshed branding assets. The existing Buddy rig and product navigation remain in place.
+- Set app version `1.0.0`, Android version code `1`, iOS build number `1`, and provisional `com.pingo.mobile` Android/iOS identifiers. Added an internal production-configured APK profile alongside the preview APK and production AAB profiles.
+- Changed release API configuration to fail clearly if no API URL is set and to require HTTPS outside development. The Android emulator development default remains `10.0.2.2:8000`.
+- Created a pre-change copy of the touched mobile assets/config/source under `verification/final-release-backup-2026-12-22/` before these final release/UI edits. The earlier source backup remains under `verification/audit-backup-2026-12-22/`.
+
+### Current release blockers and exact state
+
+`com.pingo.mobile` is a configured value but has not been checked against an existing Play listing. There is no Expo owner/project ID, authenticated EAS account, production API URL, or configured signing credential in the workspace. Do not assume the package name is globally or account-unique.
+
+An actual EAS Android APK build was attempted with `npx eas-cli@latest build --platform android --profile production-apk --non-interactive`. It failed before a remote build was created because the CLI requires an Expo user account and `eas whoami` reports `Not logged in`. No APK/AAB, install, manifest inspection, target-API artifact check, file size, or checksum exists. Android SDK and ADB are absent locally. Release delivery remains blocked until the owner supplies/configures the production API and Expo/Play identities and runs the authenticated build.
+
+### Updated dependency audit
+
+After a non-forced `npm audit fix`, the current `npm audit --omit=dev --audit-level=high` command exits successfully at the chosen high-severity threshold but still prints **36 moderate dependency findings**. The advisory path is `@expo/fingerprint` → `minimatch`; npm says no compatible fix is available in the resolved SDK 58 graph. Do not use the suggested forced solution that crosses Expo major versions. Re-run the audit before release because the dependency feed may change.
+
+### Validation after the follow-up edits
+
+- `npx expo install --check`: passed; dependencies are aligned with Expo SDK 58.
+- `npx tsc --noEmit`: passed after the app/theme/API updates.
+- `npm run lint`: passed after the app/theme/API updates.
+- `npx expo-doctor@latest`: passed **20/20** checks.
+- A final `npx expo export --platform all` passed for the updated UI. It produced a 5.7 MB Android Hermes bundle, a 5.5 MB iOS Hermes bundle and web route bundles in `verification/final-export-2026-12-29/`; a JS export is not a native Android build.
+- Backend source was not changed in this follow-up; a fresh rerun of the unchanged backend suite passed **22/22 tests in 38.16s**. Production PostgreSQL/RLS remains unverified because Docker/PostgreSQL are unavailable here.
+- No interactive Android screenshot or accessibility session was run. The supplied phone mockup is a visual target, not evidence of on-device pixel parity.
+
+Use the updated [Android release checklist](PLAY-STORE-READINESS.md) for the remaining steps. The workspace contains source and build configuration only; it does not contain a generated installable APK.
+# Ndjekje e auditit — 29 dhjetor 2026
+
+Ky dokument përmban gjetjet historike të auditit të 22 dhjetorit. Gjendja e release-it është përditësuar pas atij auditimi: përdoruesi dha një EAS build që mbaroi me sukses; APK-ja u shkarkua dhe ruhet te `releases/android/PINGO-1.0.0-android-internal.apk`. Manifesti verifikon `com.pingo.mobile`, version `1.0.0`, `versionCode=1`; kontrolli i arkivit kaloi. Prandaj pohimet më poshtë se “nuk u ndërtua APK” përshkruajnë vetëm auditin e datës 22 dhjetor, jo dorëzimin aktual.
+
+README-ja tani përmban të gjitha 58 metodat në 39 paths të OpenAPI 3.1, body/query/path kontratat, shembuj JSON, statuset e zakonshme, autentikimin dhe setup-in. Kërkesat origjinale të profesorit u krahasuan veçmas te [PROFESSOR-REQUIREMENTS-AUDIT.md](PROFESSOR-REQUIREMENTS-AUDIT.md). Gjatë testimit u gjet një kufi kohor për `starts_on` të zakoneve: default-i përdorte datën lokale të serverit, ndërsa check-in përdor zonën e zakonit. Default-i tani llogaritet në zonën e zakonit dhe u shtua regresioni; testet përfunduan 22/22.
+
+Kontrollet e përditësuara: TypeScript dhe Expo lint kaluan; `expo install --check` kaloi pasi cache u drejtua brenda workspace-it; Expo Doctor kaloi 20/20; `expo export --platform all` kaloi për Android, iOS dhe web. `docker compose config --quiet` doli me kod 0; shërbimet e Docker nuk u nisën për të provuar PostgreSQL. `npm audit --omit=dev --audit-level=high` doli me kod 0 për pragun high dhe raportoi 36 gjetje moderate në dependency chain të Expo fingerprint/minimatch, pa fix të pajtueshëm të sugjeruar nga npm. AAB i Play Store, instalimi fizik, verifikimi i certifikatës me Android SDK dhe lidhja me API production HTTPS nuk u testuan nga ky workspace.
+
+# Audit gjithëpërfshirës i PINGO-s — 22 dhjetor 2026
