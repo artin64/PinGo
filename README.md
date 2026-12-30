@@ -2,6 +2,11 @@
 
 **Never Miss What Matters.** PINGO is a private memory and follow-through app: save useful information, find it later, and turn dates you have reviewed into reminders.
 
+## Deployment
+
+- **Production API:** https://pingo-443g.onrender.com
+- **Health Check:** https://pingo-443g.onrender.com/api/v1/health
+
 ## Current working product
 
 - Expo SDK 58, React Native and TypeScript app with Today, Memory, Add, Money and Life navigation, light/dark system themes, email/password sign-in and rotating refresh sessions.
