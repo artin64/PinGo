@@ -106,8 +106,7 @@ PINGO uses a versioned FastAPI service. The application contract below is genera
 
 The Expo SDK 58 mobile application (React Native and TypeScript) sends JSON or multipart requests to the FastAPI backend. The backend validates input with Pydantic, authenticates accounts, enforces owner-scoped access, and persists through SQLAlchemy/Alembic to PostgreSQL (Docker Compose or managed PostgreSQL such as Supabase). SQLite is available for direct local development and API tests. The phone never receives database credentials or provider secrets.
 
-`EXPO_PUBLIC_API_URL` is the **origin** of the API, without `/api/v1`; the mobile client appends that versioned prefix. Local defaults are `http://localhost:8000` for host development, `http://10.0.2.2:8000` for the Android emulator, or the development computer's LAN origin for a physical phone. Release builds require an HTTPS origin. This repository does not define a deployed production API hostname; configure the actual service origin in the EAS environment before making a release build.
-
+`EXPO_PUBLIC_API_URL` is the **origin** of the API, without `/api/v1`; the mobile client appends that versioned prefix. Local defaults are `http://localhost:8000` for host development, `http://10.0.2.2:8000` for the Android emulator, or the development computer's LAN origin for a physical phone. Release builds require an HTTPS origin. The production API is deployed at https://pingo-443g.onrender.com. The live health endpoint is https://pingo-443g.onrender.com/api/v1/health. Configure https://pingo-443g.onrender.com as EXPO_PUBLIC_API_URL in the EAS production environment before making a release build.
 ### Endpoint inventory
 
 Every path below includes the `/api/v1` prefix. Path IDs are UUID strings. Except for health, register, login, refresh and logout, send `Authorization: Bearer <access_token>`. Refresh and logout authenticate with the refresh token in their JSON body.
